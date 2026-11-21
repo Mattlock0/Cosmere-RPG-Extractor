@@ -1,0 +1,53 @@
+name: Painspren
+tier: 1
+role: Minion
+size: Small
+kind: Entity
+attributes:
+  strength: '1'
+  speed: '3'
+  intellect: '0'
+  willpower: '3'
+  awareness: '0'
+  presence: '0'
+defenses:
+  physical: '14'
+  cognitive: '13'
+  spiritual: '10'
+health:
+  value: 12
+  min: 9
+  max: 15
+focus: 5
+investiture: 0
+deflect: null
+movement:
+  value: 30
+  extra: []
+  desc: null
+senses:
+  value: 5
+  desc: sight
+immunities: []
+physical_skills:
+- Agility: '5'
+cognitive_skills: []
+spiritual_skills:
+- Perception: '2'
+surge_skills: []
+languages:
+- none
+features:
+- name: Minion
+  desc: "The painspren’s attacks can’t critically hit, \nand they’re immediately defeated when they suffer \nan injury."
+- name: Investiture Hunger
+  desc: "The painspren can sense the use of \nInvestiture within 5 miles of them."
+actions:
+- kind: Two
+  name: Grip Enemy
+  desc: "Attack +3, reach 5 ft., one target. Graze: \n2 (1d4) impact damage. Hit: 5 (1d4 + 3) impact damage, \nand the painspren can spend 1 focus to attach to the target, \nmaking them Restrained while the painspren remains \nwithin 5 feet of them. At the start of this Restrained target’s \nturn, they take 2 (1d4) vital damage from each attached \npainspren. The Restrained target or a character who can \nreach them can make a DC 10 Discipline test as ▶, freeing \nthe target from one attached painspren on a success. While \nattached to a target, the painspren can’t use their Grip \nEnemy action."
+- kind: Reaction
+  name: Painsense
+  desc: "After a character within 60 feet of the pain-\nspren takes damage, the painspren moves up to 10 feet \ntoward them."
+opportunity: null
+complication: null

@@ -1,0 +1,40 @@
+name: Shadowform Zealot
+tier: 1
+role: Rival
+size: Medium
+kind: Humanoid
+attributes:
+  strength: '1'
+  speed: '4'
+  intellect: '1'
+  willpower: '3'
+  awareness: '2'
+  presence: '2'
+defenses:
+  physical: '15'
+  cognitive: '14'
+  spiritual: '14'
+health:
+  value: 22
+  min: 17
+  max: 27
+focus: 5
+investiture: 4
+deflect: null
+movement:
+  value: 30
+  extra: []
+  desc: null
+senses:
+  value: 10
+  desc: sight
+immunities: []
+physical_skills: []
+cognitive_skills: []
+spiritual_skills: []
+surge_skills: []
+languages: null
+features: []
+actions: []
+opportunity: null
+complication: null

@@ -1,0 +1,71 @@
+name: Assassin
+tier: 2
+role: Rival
+size: Medium
+kind: Humanoid
+attributes:
+  strength: '1'
+  speed: '5'
+  intellect: '2'
+  willpower: '3'
+  awareness: '3'
+  presence: '2'
+defenses:
+  physical: '16'
+  cognitive: '15'
+  spiritual: '15'
+health:
+  value: 40
+  min: 32
+  max: 48
+focus: 5
+investiture: 0
+deflect:
+  value: 1
+  desc: leather
+movement:
+  value: 40
+  extra: []
+  desc: null
+senses:
+  value: 20
+  desc: sight
+immunities:
+- Surprised
+physical_skills:
+- Agility: '8'
+- Athletics: '4'
+- Light Weaponry: '8'
+- Stealth: '8'
+cognitive_skills:
+- Crafting: '5'
+- Deduction: '5'
+- Intimidation: '6'
+spiritual_skills:
+- Deception: '5'
+- Perception: '6'
+surge_skills: []
+languages:
+- defined by culture
+features:
+- name: Skulking Approach
+  desc: "At the start of each scene, if the \nassassin is in cover or an area where their enemy’s primary \nsense is obscured, the assassin can make a Stealth test (no \naction required) with an advantage against the Spiritual \ndefense of each enemy who can sense them. Each enemy \nthey succeed against loses track of them and can no longer"
+- name: "sense them until the assassin attacks or takes another action \nthat would expose them"
+  desc: ''
+- name: Stay in the Shadows
+  desc: "While the assassin is in cover or an area \nwhere their enemy’s primary sense is obscured, their Physical \ndefense increases by 2 (to 18) against that enemy."
+actions:
+- kind: One
+  name: 'Strike: Dagger'
+  desc: "Attack +8, reach 5 ft. or range 20/60 ft., \none target. Graze: 2 (1d4) keen damage. Hit: 10 (1d4 + 8) \nkeen damage, and if the assassin had at least one advantage \non this attack, they can spend 1 focus to deal an extra 10 \n(4d4) keen damage."
+- kind: One
+  name: 'Strike: Shortbow'
+  desc: "Attack +8, range 80/320 ft., one \ntarget. Graze: 3 (1d6) keen damage. Hit: 11 (1d6 + 8) keen \ndamage, and the target must succeed on a DC 13 Athletics \ntest or be Slowed until the end of the target’s next turn."
+- kind: Free
+  name: Killer Instinct
+  desc: "After the assassin ends a Move action \nwithin 5 feet of an enemy, if the assassin moved at \nleast 20 feet this turn, they can use the Gain Advantage \naction as ▷."
+- kind: Free
+  name: Twist the Knife (Costs 1 Focus)
+  desc: "Once per turn, when the \nassassin grazes, they can add their attack test modifier to \nthat graze’s damage."
+opportunity: null
+complication: null

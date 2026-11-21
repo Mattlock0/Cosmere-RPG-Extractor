@@ -1,0 +1,65 @@
+name: Nightform Regal
+tier: 2
+role: Rival
+size: Medium
+kind: Humanoid
+attributes:
+  strength: '1'
+  speed: '3'
+  intellect: '4'
+  willpower: '2'
+  awareness: '5'
+  presence: '1'
+defenses:
+  physical: '14'
+  cognitive: '16'
+  spiritual: '16'
+health:
+  value: 32
+  min: 27
+  max: 37
+focus: 4
+investiture: 7
+deflect:
+  value: 1
+  desc: carapace
+movement:
+  value: 30
+  extra: []
+  desc: null
+senses:
+  value: 50
+  desc: sight; darkness doesn’t obscure this sense
+immunities: []
+physical_skills:
+- Light Weaponry: '6'
+- Stealth: '6'
+cognitive_skills:
+- Deduction: '8'
+- Lore: '8'
+spiritual_skills:
+- Insight: '7'
+- Perception: '7'
+surge_skills: []
+languages:
+- defined by culture
+features:
+- name: Conflict of Fortune
+  desc: "Characters can’t supernaturally \nview past or future events for which the Regal is present. \nAdditionally, the Regal and each ally within 20 feet of them \nare immune to any unwanted effect that would force them to \nreroll or replace the result of their die rolls."
+- name: Glimpses of the Future (Costs 1 Investiture or More)
+  desc: "Once \nper round, after the Regal rolls the dice for a test, the Regal \ncan spend 1 Investiture or more to reroll that number of dice."
+actions:
+- kind: One
+  name: 'Strike: Sidesword'
+  desc: "Attack +6, reach 5 ft., one target. \nGraze: 3 (1d6) keen damage. Hit: 9 (1d6 + 6) keen damage."
+- kind: One
+  name: 'Strike: Shortbow'
+  desc: "Attack +6, range 80/320 ft., one \ntarget. Graze: 3 (1d6) keen damage. Hit: 9 (1d6 + 6) \nkeen damage."
+- kind: One
+  name: Predict (Costs 1 Focus)
+  desc: "The Regal makes a Deduction \ntest against the Cognitive defense of a target they can sense, \ngaining an advantage if the target has already acted this \nround. On a success, the Regal and each ally within 20 feet \nof them gain an advantage on Reactive Strikes against the \ntarget until the end of the target’s next turn."
+- kind: Reaction
+  name: Intervening Premonition (Costs 1 Investiture)
+  desc: "When a \ncharacter the Regal can sense makes a test, but before the \ntest is resolved, the Regal can roll a d20, then if they wish, \nchoose one d20 the character rolled for that test and replace \nit with the number the Regal rolled."
+opportunity: null
+complication: null

@@ -1,0 +1,65 @@
+name: Windrunner Squire
+tier: 2
+role: Rival
+size: Medium
+kind: Humanoid
+attributes:
+  strength: '1'
+  speed: '2'
+  intellect: '1'
+  willpower: '2'
+  awareness: '3'
+  presence: '3'
+defenses:
+  physical: '13'
+  cognitive: '13'
+  spiritual: '16'
+health:
+  value: 40
+  min: 32
+  max: 48
+focus: 4
+investiture: 2
+deflect: null
+movement:
+  value: 25
+  extra: []
+  desc: null
+senses:
+  value: 20
+  desc: sight
+immunities: []
+physical_skills:
+- Agility: '5'
+- Heavy Weaponry: '4'
+- ? "Light \nWeaponry"
+  : '5'
+cognitive_skills:
+- Discipline: '5'
+spiritual_skills:
+- Insight: '6'
+- Perception: '6'
+- Survival: '6'
+surge_skills:
+- Adhesion: 4 (1 rank)
+- Gravitation: 4 (1 rank)
+languages:
+- defined by culture
+features:
+- name: Squire
+  desc: "The squire can only use surge skills and actions \nthat cost Investiture while they’re within 50 miles of their \nKnight Radiant."
+actions:
+- kind: One
+  name: 'Strike: Shortspear'
+  desc: "Attack +5, reach 5 ft., one target. \nGraze: 4 (1d8) keen damage. Hit: 9 (1d8 + 5) keen damage, \nand the squire can spend 1 focus to gain the Determined \ncondition until the end of their next turn."
+- kind: One
+  name: Adhesion (Costs 1 Investiture or More)
+  desc: "The squire uses \nAdhesion to infuse two Small objects, sticking them together \nfor a number of rounds equal to the Investiture spent. The \nsquire can infuse a surface of any size in place of one of the \nobjects. If this action is used during combat, the squire must \nmake a DC 15 Adhesion test. On a failure, the objects aren’t \ninfused and the Investiture isn’t spent."
+- kind: Two
+  name: Gravitation (Costs 1 Investiture)
+  desc: "The squire gives \nthemself a flying rate of 25 feet until the start of their next \nturn. At the start of each of their turns, they can spend \n1 Investiture to maintain this effect for an additional round."
+- kind: Reaction
+  name: Parry (Costs 1 Focus)
+  desc: "Before the squire is hit by a melee \nattack, they increase their Physical defense by 3 against that \nattack, potentially causing it to miss. To do so, the squire \nmust sense the attacker and be wielding a melee weapon."
+opportunity: null
+complication: null

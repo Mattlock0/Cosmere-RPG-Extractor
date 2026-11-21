@@ -1,0 +1,76 @@
+name: Crime Boss
+tier: 1
+role: Boss
+size: Medium
+kind: Humanoid
+attributes:
+  strength: '2'
+  speed: '3'
+  intellect: '5'
+  willpower: '2'
+  awareness: '2'
+  presence: '4'
+defenses:
+  physical: '15'
+  cognitive: '17'
+  spiritual: '16'
+health:
+  value: 50
+  min: 40
+  max: 60
+focus: 6
+investiture: 0
+deflect:
+  value: 1
+  desc: leather
+movement:
+  value: 30
+  extra: []
+  desc: null
+senses:
+  value: 20
+  desc: sight
+immunities:
+- Surprised
+physical_skills:
+- Light Weaponry: '6'
+- Thievery: '5'
+cognitive_skills:
+- Deduction: '8'
+- Discipline: '6'
+- Intimidation: '6'
+spiritual_skills:
+- Deception: '7'
+- Leadership: '7'
+- Perception: '5'
+- Persuasion: '6'
+surge_skills: []
+languages:
+- defined by culture
+features:
+- name: Boss
+  desc: "The crime boss can take both a fast turn and a slow \nturn each round. After an enemy finishes a turn, the crime \nboss can spend 1 focus to immediately use an extra ▶ or ▷. \nAdditionally, they can spend 1 focus on their turn to remove a \ncondition from themself."
+- name: Compelling Leader
+  desc: "When the crime boss successfully uses \nthe Gain Advantage action or gains an Opportunity, they can \ngrant that advantage or Opportunity to one of their allies \nwithin 60 feet of them."
+- name: Cunning Preparations
+  desc: "At the start of each scene, the \ncrime boss can reveal up to three nasty surprises (no action \nrequired). Each nasty surprise creates difficult or dangerous \nterrain in an area up to 5 feet square. Nasty surprises can’t be \nrevealed within 10 feet of an enemy."
+- name: Inured to Poison
+  desc: "The crime boss gains an advantage on \ntests to resist the effects of poison. Additionally, before the \ncrime boss takes vital damage, they reduce it by 2."
+actions:
+- kind: One
+  name: 'Strike: Knife'
+  desc: "Attack +6, reach 5 ft., one target. Graze: \n2 (1d4) keen damage. Hit: 8 (1d4 + 6) keen damage plus 7 \n(2d6) vital damage, and the target must succeed on a DC 16 \nAthletics test or become Exhausted [−1]."
+- kind: One
+  name: Flash Fabrial (Costs 1 Focus)
+  desc: "The crime boss activates \na fabrial that emits a piercing light from its gemstone. Each \ncharacter within 10 feet of the crime boss must succeed on \na DC 15 Discipline test or become Disoriented until the end \nof the crime boss’s next turn."
+- kind: One
+  name: Subdue
+  desc: "The crime boss menaces a foe, making an \nopposed Intimidation test against the target’s Discipline. \nIf the crime boss succeeds, the target loses 1d4 focus and \ngains a disadvantage on tests against the crime boss until \nthe end of the crime boss’s next turn."
+- kind: Two
+  name: Firemoss
+  desc: "The crime boss grinds firemoss and inhales the \nsmoke, regaining 6 focus."
+- kind: Reaction
+  name: Don’t Disappoint Me (Costs 1 Focus).
+  desc: "Before an ally \nmisses with an attack, the crime boss allows them to reroll \nthe d20 for the attack roll, potentially changing the miss into \na hit. The ally must use the new result, and they can choose \nto graze after seeing the result."
+opportunity: "An enemy can spend #OPPORTUNITY# to prevent the crime \nboss from using their Compelling Leader feature and Don’t \nDisappoint Me reaction until the end of the crime boss’s \nnext turn."
+complication: "The GM can spend #COMPLICATION# from an enemy’s test \nto either have the crime boss reveal additional Cunning \nPreparations (no action required), or to use ↩ to call up to 2 \nmore underlings (such as thieves or bandits) to join them."

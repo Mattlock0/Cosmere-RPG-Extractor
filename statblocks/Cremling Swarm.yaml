@@ -1,0 +1,54 @@
+name: Cremling Swarm
+tier: 1
+role: Rival
+size: Medium
+kind: Swarm
+attributes:
+  strength: '1'
+  speed: '3'
+  intellect: '1'
+  willpower: '2'
+  awareness: '2'
+  presence: '1'
+defenses:
+  physical: '14'
+  cognitive: '13'
+  spiritual: '13'
+health:
+  value: 22
+  min: 17
+  max: 27
+focus: 4
+investiture: 0
+deflect: null
+movement:
+  value: 30
+  extra: []
+  desc: null
+senses:
+  value: 10
+  desc: sight
+immunities:
+- Immobilized
+- Prone
+- Restrained
+- Stunned
+physical_skills:
+- Agility: '5'
+cognitive_skills: []
+spiritual_skills: []
+surge_skills: []
+languages:
+- none
+features:
+- name: Swarm
+  desc: "The swarm is comprised of many tiny creatures, and \nit can’t regain health. It can move through spaces occupied \nby other characters or through openings with a diameter of \n3 inches, as long as it ends its movement fully on the other \nside of the character or obstacle."
+actions:
+- kind: One
+  name: 'Strike: Bite'
+  desc: "Attack +5, reach 5 ft., one target. Graze: 5 \n(2d4) keen damage, or 2 (1d4) keen damage if the swarm \nhas half its health or less. Hit: 10 (2d4 + 5) keen damage, \nor 4 (1d4 + 2) keen damage if the swarm has half its \nhealth or less."
+- kind: Two
+  name: Screech (Costs 2 Focus)
+  desc: "The swarm emits an \near-piercing cacophony of screeching and clicking. Each \ncharacter within 10 feet of the swarm must make a DC 14 \nDiscipline test. On a failure, a character must spend 2 focus \nor become Disoriented until the end of their next turn. \nCremlings and characters who can’t hear automatically \nsucceed on this test."
+opportunity: null
+complication: null

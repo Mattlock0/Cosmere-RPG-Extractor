@@ -1,0 +1,63 @@
+name: Soulcaster Savant
+tier: 2
+role: Rival
+size: Medium
+kind: Humanoid
+attributes:
+  strength: '1'
+  speed: '2'
+  intellect: '2'
+  willpower: '4'
+  awareness: '5'
+  presence: '3'
+defenses:
+  physical: '13'
+  cognitive: '16'
+  spiritual: '18'
+health:
+  value: 32
+  min: 25
+  max: 39
+focus: 6
+investiture: 0
+deflect: null
+movement:
+  value: 25
+  extra: []
+  desc: null
+senses:
+  value: 50
+  desc: sight
+immunities: []
+physical_skills: []
+cognitive_skills:
+- Discipline: '7'
+- Intimidation: '6'
+- Lore: '4'
+spiritual_skills:
+- Insight: '8'
+- Survival: '8'
+surge_skills: []
+languages:
+- determined by culture
+features:
+- name: Soulcaster Essences
+  desc: "The Soulcaster’s fabrial is set with \na smokestone (smoke), a ruby (fire), and a topaz (stone). \nIf one of the Soulcaster’s attacks reduces an enemy to 0 \nhealth, the enemy is killed and transforms into the Essence \ncorresponding to that attack."
+actions:
+- kind: One
+  name: Stone
+  desc: "Attack +7 vs. Spiritual, reach 5 ft., one target. \nGraze: 3 (1d6) spirit damage. Hit: 10 (1d6 + 7) spirit damage, \nand the Soulcaster can spend 1 focus to make the target \nSlowed until the end of the target’s next turn."
+- kind: Two
+  name: Smoke
+  desc: "Attack +7 vs. Spiritual, reach 5 ft., one target. \nGraze: 7 (2d6) spirit damage. Hit: 14 (2d6 + 7) spirit damage."
+- kind: Two
+  name: Soulcasting
+  desc: "The Soulcaster touches a Medium or smaller \nobject and makes a DC 17 Discipline test. On a success, they \ntransform the object into one of their Essences. They can \nspend 2 focus to target a Large object instead."
+- kind: Two
+  name: Fire
+  desc: "The Soulcaster transforms air into fire around their \nfoes. Each enemy within 5 feet of them takes 9 (2d8) energy \ndamage. The Soulcaster can spend 1 focus per enemy in \nrange to cause that fire to set the enemies’ clothes aflame. \nA character in burning clothes becomes Afflicted [2d8 \nenergy] until they or a character who can reach them uses \n▶ to put out the fire."
+- kind: Reaction
+  name: Soulcast Protection (Costs 2 Focus)
+  desc: "Before a ranged \nattack hits the Soulcaster or an ally within 5 feet of them, the \nSoulcaster makes a Discipline test. If their result is greater \nthan the triggering attack test, the Soulcaster transforms the \nattack’s projectile into one of their Essences and causes the \nattack to miss."
+opportunity: null
+complication: null

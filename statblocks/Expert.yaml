@@ -1,0 +1,60 @@
+name: Expert
+tier: 1
+role: Rival
+size: Medium
+kind: Humanoid
+attributes:
+  strength: '1'
+  speed: '1'
+  intellect: '1'
+  willpower: '2'
+  awareness: '2'
+  presence: '1'
+defenses:
+  physical: '12'
+  cognitive: '13'
+  spiritual: '13'
+health:
+  value: 18
+  min: 15
+  max: 21
+focus: 4
+investiture: 0
+deflect: null
+movement:
+  value: 25
+  extra: []
+  desc: null
+senses:
+  value: 10
+  desc: sight
+immunities: []
+physical_skills:
+- Agility: '2'
+- Athletics: '2'
+- Light Weaponry: '2'
+cognitive_skills:
+- Crafting: '2'
+- Deduction: '2'
+spiritual_skills:
+- Deception: '2'
+- Insight: '4'
+- Perception: '4'
+- Persuasion: '3'
+surge_skills: []
+languages:
+- defined by culture
+features:
+- name: Capable
+  desc: "The expert has a utility expertise in one profession, \nand they gain an advantage on skill tests related to that \nprofession."
+- name: Stern Countenance
+  desc: "After the expert spends focus to resist \na character’s influence, that character loses 1 focus."
+actions:
+- kind: One
+  name: 'Strike: Improvised Weapon'
+  desc: "Attack +2, reach 5 ft., \none target. On a Complication, this improvised weapon is \ndestroyed. Graze: 2 (1d4) impact damage. Hit: 3 (1d4 + 2) \nimpact damage."
+- kind: One
+  name: Counter Argument
+  desc: "During a conversation, the expert \nmakes a Persuasion test against a character’s Spiritual \ndefense. On a success, the target loses 3 focus."
+opportunity: null
+complication: null

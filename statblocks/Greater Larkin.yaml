@@ -1,0 +1,67 @@
+name: Greater Larkin
+tier: 4
+role: Rival
+size: Small
+kind: Animal
+attributes:
+  strength: '2'
+  speed: '5'
+  intellect: '2'
+  willpower: '3'
+  awareness: '4'
+  presence: '2'
+defenses:
+  physical: '17'
+  cognitive: '15'
+  spiritual: '16'
+health:
+  value: 42
+  min: 36
+  max: 48
+focus: 5
+investiture: 6
+deflect:
+  value: 2
+  desc: carapace
+movement:
+  value: 40
+  extra:
+  - value: 40
+    desc: fly
+  desc: null
+senses:
+  value: 20
+  desc: sight
+immunities: []
+physical_skills:
+- Agility: '8'
+cognitive_skills:
+- Discipline: '5'
+spiritual_skills:
+- Insight: '6'
+- Perception: '7'
+- Persuasion: '4'
+- Survival: '6'
+surge_skills: []
+languages:
+- "understands every Rosharan language, and \ncan speak short, simple sentences"
+features:
+- name: Hungry for Light
+  desc: "The larkin begins the scene with 1d4 \nInvestiture, rather than their usual maximum of 6."
+- name: Skyborn
+  desc: "The larkin doesn’t trigger Reactive Strikes \nwhile flying."
+actions:
+- kind: One
+  name: Bite
+  desc: "Attack +8, reach 5 ft., one target. Graze: 7 (2d6) \nkeen damage. Hit: 18 (2d6 + 11) keen damage, and the \nlarkin can spend 1 focus to use their Drain Light (no action \nrequired) on that target or an effect infusing them. The \nlarkin automatically succeeds on their Agility test to do so."
+- kind: One
+  name: Invested Enhancement (Costs 1 Investiture)
+  desc: "The larkin \nbecomes Enhanced [Strength +1] and Enhanced [Speed +1] \nuntil the end of their next turn. This temporarily increases \neach of their Physical skills by 1, including their Bite action’s \nattack and damage rolls. At the end of each of the larkin’s \nturns, they can spend 1 Investiture to maintain this effect \nfor an additional round."
+- kind: Two
+  name: Drain Light
+  desc: "If the larkin isn’t at full Investiture, they \nchoose one of the following targets within 10 feet of them, \ndraining the chosen target of power:\n ◆ Object with Charges. A fabrial or other object with \ncharges loses 3 (1d6) charges.\n ◆ Group of Spheres. Up to 3 (1d6) infused marks or \nbroams within range lose the Stormlight or other \nLight infused in them.\n ◆ Infused Object or Character. The target (or effect \ninfused in the target) loses 3 (1d6) Investiture.\n\nIf the target is a character, or if it is an object worn or held by \na character, the larkin must succeed on an Agility test against \nthat character’s Spiritual defense or the target isn’t drained.\n The larkin regains the same amount of Investiture as \nthey drained from the target. A character wearing Invested \nShardplate can’t have their Investiture drained in this way, \nbut the Shardplate itself can be drained of charges."
+- kind: Free
+  name: Invested Healing
+  desc: "The larkin can spend 1 Investiture \nto recover 7 (1d6 + 4) health."
+opportunity: null
+complication: null

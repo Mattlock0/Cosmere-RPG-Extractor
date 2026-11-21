@@ -1,0 +1,64 @@
+name: Warform Singer
+tier: 1
+role: Rival
+size: Medium
+kind: Humanoid
+attributes:
+  strength: '3'
+  speed: '1'
+  intellect: '1'
+  willpower: '2'
+  awareness: '2'
+  presence: '2'
+defenses:
+  physical: '14'
+  cognitive: '13'
+  spiritual: '14'
+health:
+  value: 24
+  min: 20
+  max: 28
+focus: 4
+investiture: 0
+deflect:
+  value: 2
+  desc: carapace
+movement:
+  value: 25
+  extra: []
+  desc: null
+senses:
+  value: 10
+  desc: sight
+immunities: []
+physical_skills:
+- Athletics: '5'
+- Heavy Weaponry: '4'
+- ? "Light \nWeaponry"
+  : '3'
+cognitive_skills:
+- Discipline: '5'
+- Intimidation: '4'
+spiritual_skills:
+- Leadership: '4'
+- Perception: '4'
+surge_skills: []
+languages:
+- defined by culture
+features:
+- name: External Carapace
+  desc: "The warform can use their carapace like \na shield, allowing them to use the Brace action"
+- name: Martial Experience
+  desc: "The warform can use their Strike action \ntwice on their turn."
+actions:
+- kind: One
+  name: 'Strike: Axe'
+  desc: "Attack +4, reach 5 ft., one target. The \nwarform can jump up to 10 feet before or after making \nthis attack. Graze: 3 (1d6) keen damage. Hit: 7 (1d6 + 4) \nkeen damage."
+- kind: One
+  name: 'Strike: Shortbow'
+  desc: "Attack +3, range 100 ft., one target. \nGraze: 3 (1d6) keen damage. Hit: 6 (1d6 + 3) keen damage."
+- kind: Reaction
+  name: Warpair Coordination (Costs 1 Focus)
+  desc: "After another \nwarform within 5 feet of this warform takes the Move action, \nthis warform moves up to their movement rate, ending their \nmovement within 5 feet of the other warform.CAIO EDUARDO SANTOS"
+opportunity: null
+complication: null

@@ -1,0 +1,43 @@
+name: Altered One
+tier: 3
+role: Rival
+size: Medium
+kind: Humanoid
+attributes:
+  strength: '1'
+  speed: '3'
+  intellect: '4'
+  willpower: '6'
+  awareness: '4'
+  presence: '3'
+defenses:
+  physical: '14'
+  cognitive: '20'
+  spiritual: '17'
+health:
+  value: 60
+  min: 48
+  max: 72
+focus: 8
+investiture: 6
+deflect:
+  value: 2
+  desc: carapace
+movement:
+  value: 30
+  extra: []
+  desc: null
+senses:
+  value: 20
+  desc: sight
+immunities:
+- vital
+physical_skills: []
+cognitive_skills: []
+spiritual_skills: []
+surge_skills: []
+languages: null
+features: []
+actions: []
+opportunity: null
+complication: null

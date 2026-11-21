@@ -1,0 +1,51 @@
+name: Focused One (Rival Variant)
+tier: 3
+role: Rival
+size: Large
+kind: Humanoid
+attributes:
+  strength: '7'
+  speed: '0'
+  intellect: '2'
+  willpower: '4'
+  awareness: '3'
+  presence: '3'
+defenses:
+  physical: '17'
+  cognitive: '16'
+  spiritual: '16'
+health:
+  value: 62
+  min: 50
+  max: 74
+focus: 6
+investiture: 5
+deflect: null
+movement:
+  value: 20
+  extra: []
+  desc: null
+senses:
+  value: 20
+  desc: sight
+immunities: []
+physical_skills:
+- Athletics: '11'
+- Heavy Weaponry: '11'
+cognitive_skills:
+- Discipline: '7'
+- Intimidation: '7'
+spiritual_skills:
+- Insight: '7'
+- Perception: '7'
+- Persuasion: '8'
+surge_skills:
+- Tension: 11 (4 ranks)
+languages:
+- Dawnchant
+features:
+- name: Colossal Mass
+  desc: "The Focused One is always considered \nGargantuan against unwanted effects, even while their size is \nreduced by their Tight Form."
+actions: []
+opportunity: null
+complication: null

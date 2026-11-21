@@ -1,0 +1,53 @@
+name: Shellmite
+tier: 1
+role: Minion
+size: Small
+kind: Animal
+attributes:
+  strength: '2'
+  speed: '1'
+  intellect: '0'
+  willpower: '1'
+  awareness: '2'
+  presence: '0'
+defenses:
+  physical: '13'
+  cognitive: '11'
+  spiritual: '12'
+health:
+  value: 9
+  min: 7
+  max: 11
+focus: 3
+investiture: 0
+deflect: null
+movement:
+  value: 25
+  extra: []
+  desc: null
+senses:
+  value: 10
+  desc: sight
+immunities: []
+physical_skills:
+- Stealth: '3'
+cognitive_skills: []
+spiritual_skills:
+- Perception: '4'
+surge_skills: []
+languages:
+- none
+features:
+- name: Minion
+  desc: "The shellmite’s attacks can’t critically hit, and \nthey’re immediately defeated when they suffer an injury."
+- name: Rugged Camouflage
+  desc: "An undetected shellmite gains an \nadvantage on attack tests. While the shellmite is motionless, \nthey’re almost indistinguishable from a normal rock, \nrequiring a successful DC 14 Survival test to identify them. \nThis test gains a disadvantage when the shellmite is in cover \nor in an area where the other character’s primary sense \nis obscured."
+actions:
+- kind: Two
+  name: 'Strike: Pincer'
+  desc: "Attack +2, reach 5 ft., one target. Graze: \n2 (1d4) keen damage. Hit: 4 (1d4 + 2) keen damage."
+- kind: Two
+  name: Feeding Frenzy (Costs 2 Focus)
+  desc: "The shellmite \nwhips up a frenzy against an enemy within 5 feet of \nthem. Each shellmite within 5 feet of the target can \nuse ↩ to join the frenzy. The target takes 2 (1d4) \nkeen damage per frenzied shellmite."
+opportunity: null
+complication: null

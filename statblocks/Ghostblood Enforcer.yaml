@@ -1,0 +1,64 @@
+name: Ghostblood Enforcer
+tier: 2
+role: Rival
+size: Medium
+kind: Humanoid
+attributes:
+  strength: '3'
+  speed: '3'
+  intellect: '2'
+  willpower: '3'
+  awareness: '4'
+  presence: '4'
+defenses:
+  physical: '16'
+  cognitive: '15'
+  spiritual: '18'
+health:
+  value: 42
+  min: 34
+  max: 50
+focus: 5
+investiture: 6
+deflect: null
+movement:
+  value: 30
+  extra: []
+  desc: null
+senses:
+  value: 20
+  desc: sight
+immunities: []
+physical_skills:
+- Athletics: '5'
+- Heavy Weaponry: '6'
+- ? "Light \nWeaponry"
+  : '6'
+cognitive_skills:
+- Intimidation: '6'
+spiritual_skills:
+- Deception: '5'
+- Perception: '7'
+surge_skills: []
+languages:
+- defined by culture
+features:
+- name: Inured to Poison
+  desc: "The enforcer gains an advantage on \ntests to resist the effects of poison. Additionally, before the \nenforcer takes vital damage, they reduce it by 2."
+- name: Ruthless
+  desc: "After the enforcer knocks an enemy Prone, they \ncan make an additional Strike against that target as ▷ on that \nturn (even if they’ve already used that Strike action)."
+actions:
+- kind: One
+  name: 'Strike: Dueling Cane'
+  desc: "Attack +6, reach 5 ft., one target. \nGraze: 3 (1d6) impact damage. Hit: 11 (1d6 + 8) impact \ndamage, and the enforcer can spend 1 focus to knock the \ntarget Prone."
+- kind: One
+  name: 'Strike: Obsidian Dagger'
+  desc: "Attack +6, reach 5 ft., one \ntarget. Graze: 2 (1d4) keen damage. Hit: 10 (1d4 + 8) keen \ndamage, and if the enforcer had at least one advantage \non the attack, it deals an extra 5 (2d4) keen damage. On a \nComplication, this weapon breaks."
+- kind: Two
+  name: Burn Pewter (Costs 1 Investiture)
+  desc: "The enforcer uses \nthe Invested Arts of another world to gain Enhanced \n[Strength +2], Enhanced [Speed +2], and a deflect value of \n2 until the start of their next turn. At the start of each of their \nturns, the enforcer can spend 1 Investiture to maintain this \neffect for an additional round."
+- kind: Two
+  name: Intimidate (Costs 1 Focus)
+  desc: "The enforcer makes an \nopposed Intimidation test against the Discipline of a target \nthey can influence. If the enforcer succeeds, the target loses \n1 focus and is no longer Focused."
+opportunity: null
+complication: null

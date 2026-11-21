@@ -1,0 +1,62 @@
+name: Ryshadium
+tier: 2
+role: Rival
+size: Large
+kind: Animal
+attributes:
+  strength: '4'
+  speed: '5'
+  intellect: '1'
+  willpower: '2'
+  awareness: '4'
+  presence: '1'
+defenses:
+  physical: '19'
+  cognitive: '13'
+  spiritual: '15'
+health:
+  value: 48
+  min: 38
+  max: 58
+focus: 4
+investiture: 0
+deflect: null
+movement:
+  value: 40
+  extra: []
+  desc: null
+senses:
+  value: 20
+  desc: sight
+immunities: []
+physical_skills:
+- Agility: '8'
+- Athletics: '7'
+cognitive_skills: []
+spiritual_skills:
+- Insight: '7'
+- Perception: '6'
+surge_skills: []
+languages:
+- none
+features:
+- name: Beast of Burden
+  desc: "The Ryshadium’s carrying capacity is \n1,000 lbs. They ignore the weight of Shardplate worn by \ntheir chosen rider."
+actions:
+- kind: One
+  name: 'Strike: Hooves'
+  desc: "Attack +7, reach 10 ft., one target. Graze: \n5 (1d10) impact damage. Hit: 12 (1d10 + 7) impact damage."
+- kind: Two
+  name: Kick
+  desc: "Attack +7, reach 10 ft., one target. Graze: 4 (1d8) \nimpact damage. Hit: 11 (1d8 + 7) impact damage, and the \ntarget is knocked back 15 feet."
+- kind: Two
+  name: Charge
+  desc: "The Ryshadium moves up to 40 feet in a \nstraight line without triggering Reactive Strikes. When they \ndo, they can move through the spaces of unwilling characters. \nEnemies in this line must succeed on a DC 17 Athletics test or \nbe knocked Prone and take 11 (2d10) impact damage as they \nare trampled underfoot."
+- kind: Free
+  name: Loyal Companion
+  desc: "While within 60 feet of their chosen \nrider, the Ryshadium can use the Move action as ▷."
+- kind: Reaction
+  name: Danger Sense (Costs 2 Focus)
+  desc: "Before the Ryshadium’s \nchosen rider is attacked by an enemy the Ryshadium can \nsense, the Ryshadium can increase the rider’s Physical \ndefense by 5 against the attack if the rider is within 5 feet \nof the Ryshadium."
+opportunity: null
+complication: null

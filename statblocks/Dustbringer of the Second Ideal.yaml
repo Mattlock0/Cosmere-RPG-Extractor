@@ -1,0 +1,61 @@
+name: Dustbringer of the Second Ideal
+tier: 2
+role: Rival
+size: Medium
+kind: Humanoid
+attributes:
+  strength: '2'
+  speed: '3'
+  intellect: '3'
+  willpower: '2'
+  awareness: '3'
+  presence: '1'
+defenses:
+  physical: '15'
+  cognitive: '15'
+  spiritual: '14'
+health:
+  value: 40
+  min: 30
+  max: 50
+focus: 4
+investiture: 5
+deflect:
+  value: 2
+  desc: Abrasion
+movement:
+  value: 40
+  extra: []
+  desc: 30 ft. while Investiture is 0
+senses:
+  value: 20
+  desc: sight
+immunities: []
+physical_skills:
+- Agility: '6'
+- Light Weaponry: '6'
+- Stealth: '6'
+cognitive_skills:
+- Discipline: '4'
+- Intimidation: '4'
+spiritual_skills:
+- Leadership: '3'
+- Perception: '5'
+surge_skills:
+- Abrasion: 5 (2 ranks)
+- Division: 6 (3 ranks)
+languages:
+- defined by culture
+features: []
+actions:
+- kind: One
+  name: 'Strike: Sidesword'
+  desc: "Attack +6, reach 5 ft., one target. \nGraze: 3 (1d6) keen damage. Hit: 9 (1d6 + 6) keen damage, \nand the Dustbringer can spend 1 focus to use the Disengage \naction as ▷."
+- kind: One
+  name: 'Strike: Shortbow'
+  desc: "Attack +6, range 80/320 ft., one \ntarget. Graze: 3 (1d6) keen damage. Hit: 9 (1d6 + 6) \nkeen damage."
+- kind: One
+  name: Decaying Touch (Costs 1 Investiture)
+  desc: "Attack +6, reach \n5 ft., one target. Graze: 13 (3d8) spirit damage. Hit: 19 (3d8 \n+ 6) spirit damage, and the target must succeed on a DC 14 \nAgility test or their armor rusts and decays, permanently \ndecreasing its deflect value by 1. Armor damaged in this way \ncan be repaired with proper materials as a downtime activity."
+opportunity: null
+complication: null

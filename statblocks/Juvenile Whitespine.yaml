@@ -1,0 +1,62 @@
+name: Juvenile Whitespine
+tier: 1
+role: Rival
+size: Medium
+kind: Animal
+attributes:
+  strength: '2'
+  speed: '3'
+  intellect: '0'
+  willpower: '2'
+  awareness: '3'
+  presence: '0'
+defenses:
+  physical: '15'
+  cognitive: '12'
+  spiritual: '13'
+health:
+  value: 23
+  min: 19
+  max: 27
+focus: 4
+investiture: 0
+deflect:
+  value: 1
+  desc: carapace
+movement:
+  value: 40
+  extra: []
+  desc: null
+senses:
+  value: 20
+  desc: smell
+immunities: []
+physical_skills:
+- Agility: '6'
+- Athletics: '5'
+- Stealth: '6'
+cognitive_skills:
+- Intimidation: '4'
+spiritual_skills:
+- Perception: '5'
+- Survival: '5'
+surge_skills: []
+languages:
+- none
+features:
+- name: Enhanced Senses
+  desc: "The whitespine gains an advantage on \nnon-attack tests that rely on smell."
+- name: Spined Carapace
+  desc: "After an enemy within 5 feet of the \nwhitespine grazes them with a weapon attack, that enemy \ntakes 3 (1d6) keen damage."
+actions:
+- kind: One
+  name: 'Strike: Claws'
+  desc: "Attack +5, reach 5 ft., one target. Graze: 3 \n(1d6) keen damage. Hit: 8 (1d6 + 5) keen damage, and the \nwhitespine can spend 1 focus to make the target Afflicted \n[1d4 vital] until the target regains at least 1 health."
+- kind: One
+  name: Goring Tusks
+  desc: "Attack +5, reach 5 ft., one target. Graze: \n4 (1d8) impact damage. Hit: 9 (1d8 + 5) impact damage. \nIf the whitespine hits with this attack immediately after \nmoving at least 15 feet, the target takes an extra 4 (1d8) \nimpact damage and must succeed on a DC 12 Athletics test \nor be knocked Prone."
+- kind: Two
+  name: Pheromone Release (Costs 1 Focus)
+  desc: "The whitespine \nreleases foul pheromones. Each non-whitespine character \nwithin 10 feet of them must succeed on a DC 13 Discipline \ntest or become Stunned until the end of the whitespine’s \nnext turn."
+opportunity: null
+complication: null

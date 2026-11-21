@@ -1,0 +1,73 @@
+name: Deepest One
+tier: 2
+role: Rival
+size: Medium
+kind: Humanoid
+attributes:
+  strength: '3'
+  speed: '5'
+  intellect: '1'
+  willpower: '6'
+  awareness: '4'
+  presence: '2'
+defenses:
+  physical: '18'
+  cognitive: '17'
+  spiritual: '16'
+health:
+  value: 45
+  min: 39
+  max: 51
+focus: 8
+investiture: 6
+deflect: null
+movement:
+  value: 40
+  extra: []
+  desc: null
+senses:
+  value: 20
+  desc: sight, and while submerged, hearing
+immunities: []
+physical_skills:
+- Agility: '7'
+- Light Weaponry: '8'
+- Stealth: '7'
+cognitive_skills:
+- Discipline: '9'
+spiritual_skills:
+- Insight: '6'
+- Perception: '7'
+- Survival: '6'
+surge_skills:
+- Cohesion: 9 (3 ranks)
+languages:
+- Dawnchant
+features:
+- name: Pure Tones
+  desc: "The Deepest One ignores the Disoriented \ncondition while standing on or submerged in solid stone."
+- name: Swim Through Stone
+  desc: "The Deepest One can move through \nsolid surfaces as if moving along the ground, ignoring difficult \nterrain. While fully submerged, the Deepest One must spend \n1 focus each time they use an action other than the Move \naction or their Regenerate free action. The Deepest One \ncan’t use this feature on surfaces made of wood."
+- name: Merging Form (Costs 1 Focus)
+  desc: "Before the Deepest One \ntakes impact or keen damage from a non-wooden source, \nthey can increase their deflect value to 6 against that \ndamage (no action required)."
+actions:
+- kind: One
+  name: 'Strike: Carapace Nails'
+  desc: "Attack +8, reach 5 ft., one target. \nGraze: 7 (2d6) keen damage. Hit: 15 (2d6 + 8) keen damage."
+- kind: One
+  name: 'Strike: Trip Attack'
+  desc: "Attack +8, reach 5 ft., one target. \nGraze: 3 (1d6) impact damage. Hit: 11 (1d6 + 8) impact \ndamage, and the Deepest One can knock the target Prone."
+- kind: Two
+  name: Grasping Hands
+  desc: "The Deepest One strangles a target they \ncan sense within 5 feet of them. The target must succeed on \na DC 17 Agility test or become Restrained while the Deepest \nOne remains within 5 feet of them. If the Restrained target \nis also Prone, they begin suffocating and are Afflicted [2d10 \n\nvital] until they remove either the Restrained or Prone \ncondition.\n As ▶▶, the Restrained target can make a DC 17 Agility \ntest, removing the Restrained condition on a success. If the \nDeepest One takes at least 20 damage on a single turn, \nthe target escapes and is no longer Restrained."
+- kind: One
+  name: Surge of Cohesion (Costs 1 Investiture)
+  desc: "The Deepest \nOne chooses a Large (10-foot) or smaller area or object \nwithin 30 feet of them that is made of stone or earth and \nthat isn’t being worn or held. That object or area changes \nshape in a manner they choose, though not violently \nenough to cause damage. \n Depending on the nature of the reshaping, this can cause \nan effect such as creating or removing cover or difficult \nterrain, or applying the Restrained condition to characters \nin that area. If the effect would apply a condition, a character \ncan avoid it with a successful DC 15 Agility or Athletics test."
+- kind: Free
+  name: Regenerate (Costs 1 Investiture)
+  desc: "The Deepest One \nrecovers 5 (1d6 + 2) health. They can use this free action \neven while Unconscious or otherwise prevented from \nusing actions."
+- kind: Reaction
+  name: Entrap
+  desc: "When an enemy triggers a Reactive Strike from \nthe Deepest One while the Deepest One is submerged, the \nDeepest One can instead use their Grasping Hands as ↩, \nspending focus as if they made a Reactive Strike."
+opportunity: ". An enemy can spend #OPPORTUNITY# to prevent the \nDeepest One from using their Surge of Cohesion and \nRegenerate actions until the end of the Deepest One’s \nnext turn. Additionally, if the Deepest One is submerged, \nthey immediately emerge from that surface."
+complication: ". The GM can spend #COMPLICATION# from an enemy’s test to \nhave the Deepest One use their abilities more efficiently. \nUntil the end of their next turn, the Deepest One becomes \nFocused, and they don’t need to spend Investiture to use \ntheir features or actions."

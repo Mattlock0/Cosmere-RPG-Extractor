@@ -1,0 +1,61 @@
+name: Socialite
+tier: 2
+role: Rival
+size: Medium
+kind: Humanoid
+attributes:
+  strength: '2'
+  speed: '2'
+  intellect: '3'
+  willpower: '3'
+  awareness: '2'
+  presence: '5'
+defenses:
+  physical: '14'
+  cognitive: '16'
+  spiritual: '17'
+health:
+  value: 38
+  min: 30
+  max: 46
+focus: 5
+investiture: 0
+deflect: null
+movement:
+  value: 25
+  extra: []
+  desc: null
+senses:
+  value: 10
+  desc: sight
+immunities: []
+physical_skills:
+- Light Weaponry: '6'
+cognitive_skills:
+- Deduction: '4'
+- Discipline: '4'
+spiritual_skills:
+- Deception: '8'
+- Perception: '5'
+- Persuasion: '8'
+surge_skills: []
+languages:
+- defined by culture
+features:
+- name: Charming Personality
+  desc: "Once during a conversation, after \nthe socialite spends focus to resist a character’s influence, \nthe socialite can choose one character involved in the \nconversation to lose 2 focus."
+actions:
+- kind: One
+  name: 'Strike: Knife'
+  desc: "Attack +6, reach 5 ft., one target. The \nsocialite gains an advantage on their first Knife attack \nduring a scene. Graze: 2 (1d4) keen damage. Hit: 8 (1d4 + 6) \nkeen damage."
+- kind: One
+  name: Distracting Countenance (Costs 1 Focus)
+  desc: "The socialite \nchooses an enemy within 15 feet who can sense them. \nThe target’s deflect value becomes 0 until the end of the \nsocialite’s next turn."
+- kind: Two
+  name: Beguiling Influence
+  desc: "The socialite makes a Persuasion \ntest against the Spiritual defense of an enemy within 30 feet \nwho can sense them. On a success, the target loses 2 focus."
+- kind: Reaction
+  name: Down the Grapevine
+  desc: "When a character rolls a Compli-\ncation during a conversation, the socialite reveals they know \na compromising secret about one of the characters involved \nin that conversation."
+opportunity: null
+complication: null

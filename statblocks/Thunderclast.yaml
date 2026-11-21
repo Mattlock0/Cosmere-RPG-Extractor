@@ -1,0 +1,61 @@
+name: Thunderclast
+tier: 3
+role: Boss
+size: Gargantuan
+kind: Entity
+attributes:
+  strength: '9'
+  speed: '5'
+  intellect: '2'
+  willpower: '7'
+  awareness: '4'
+  presence: '2'
+defenses:
+  physical: '24'
+  cognitive: '19'
+  spiritual: '16'
+health:
+  value: 215
+  min: 170
+  max: 260
+focus: 11
+investiture: 0
+deflect: null
+movement:
+  value: 40
+  extra: []
+  desc: null
+senses:
+  value: 20
+  desc: sight
+immunities:
+- Prone
+- Stunned
+physical_skills:
+- Athletics: '13'
+cognitive_skills:
+- Intimidation: '11'
+spiritual_skills: []
+surge_skills: []
+languages:
+- "understands every Rosharan language but \ndoesn’t speak"
+features:
+- name: Boss
+  desc: "The thunderclast can take both a fast turn and a \nslow turn each round. After an enemy finishes a turn, the \nthunderclast can spend 1 focus to immediately use an extra \n▶ or ▷. Additionally, they can spend 1 focus on their turn to \nremove a condition from themself."
+- name: Devastator
+  desc: "The thunderclast deals double damage to \nobjects and structures."
+actions:
+- kind: One
+  name: 'Strike: Kick'
+  desc: "Attack +13, reach 15 ft., one target. Graze: \n11 (2d10) impact damage. Hit: 27 (2d10 + 16) impact damage, \nand the thunderclast can spend 1 focus to fling the target \nup to 60 feet away from them. If the target hits another \ncharacter or an object during this movement, both take \n11 (2d10) impact damage from the collision; a character \nwho succeeds on a DC 19 Agility test takes half as much \ndamage instead."
+- kind: One
+  name: 'Strike: Smash'
+  desc: "Attack +13, reach 15 ft., one target. \nGraze: 11 (2d10) impact damage. Hit: 27 (2d10 + 16) impact \ndamage, and the thunderclast can spend 1 focus to cause \na violent quake. The attack’s target and each enemy within \n15 feet of them must succeed on a DC 19 Agility test or be \nknocked Prone."
+- kind: Two
+  name: Throw Boulder
+  desc: "The thunderclast throws a boulder \nat an enemy they can sense within 120 feet of them. The \ntarget and each other character within 15 feet of them must \nmake a DC 19 Agility test. On a failure, that character takes \n22 (4d10) impact damage. On a success, they take 11 (2d10) \nimpact damage."
+- kind: Two
+  name: Crushing Palm
+  desc: "The thunderclast uses their palm \nto grind an enemy against the ground. The target must \nmake a DC 19 Athletics test. On a failure, the target takes \n26 (4d12) impact damage and is Stunned until the end of \ntheir next turn. On a success, the target takes 13 (2d12) \nimpact damage and is Disoriented until the end of their \nnext turn."
+opportunity: "An enemy can spend #OPPORTUNITY# to prevent the thunder-\nclast from using their Crushing Palm action or spending \nfocus until the end of the thunderclast’s next turn."
+complication: "The GM can spend #COMPLICATION# from an enemy’s test \nto have the thunderclast use their Crushing Palm action as \n↩. The target gains a disadvantage on the Athletics test \nagainst this action."

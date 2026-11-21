@@ -1,0 +1,69 @@
+name: Chasmfiend
+tier: 3
+role: Boss
+size: Gargantuan
+kind: Animal
+attributes:
+  strength: '5'
+  speed: '7'
+  intellect: '2'
+  willpower: '5'
+  awareness: '5'
+  presence: '2'
+defenses:
+  physical: '22'
+  cognitive: '17'
+  spiritual: '17'
+health:
+  value: 198
+  min: 168
+  max: 228
+focus: 7
+investiture: 0
+deflect:
+  value: 4
+  desc: carapace
+movement:
+  value: 60
+  extra: []
+  desc: null
+senses:
+  value: 50
+  desc: sight
+immunities:
+- Immobilized
+- Prone
+- Restrained
+- Stunned
+physical_skills:
+- Agility: '11'
+- Athletics: '9'
+cognitive_skills:
+- Intimidation: '9'
+spiritual_skills:
+- Perception: '9'
+surge_skills: []
+languages:
+- none
+features:
+- name: Boss
+  desc: "The chasmfiend can take both a fast turn and a \nslow turn each round. After an enemy finishes a turn, the \nchasmfiend can spend 1 focus to immediately use an extra \n▶ or ▷. Additionally, they can spend 1 focus on their turn to \nremove a condition from themself."
+- name: Thick Carapace
+  desc: "Before the chasmfiend is hit by an attack, \nthey can spend 1 focus to turn the hit into a graze (no action \nrequired)."
+- name: Unmatched Predator
+  desc: "The chasmfiend can use their Claws \naction twice on their turn (without spending focus to do so)."
+actions:
+- kind: One
+  name: 'Strike: Claws'
+  desc: "Attack +11, reach 10 ft., one target. Graze: \n4 (1d8) impact damage, and the chasmfiend can either deal \nan extra 4 (1d8) impact damage or knock the target Prone. \n\nHit: 18 (1d8 + 14) keen damage, and the chasmfiend can \neither deal an extra 4 (1d8) impact damage or knock the \ntarget Prone."
+- kind: One
+  name: Bite
+  desc: "Attack +11, reach 5 ft., one target. Graze: 6 (1d12) \nkeen damage. Hit: 20 (1d12 + 14) keen damage, and the \ntarget becomes Afflicted [1d8 keen] for 1 minute or until \nthey recover at least 1 health."
+- kind: Two
+  name: Trumpet (Costs 2 Focus)
+  desc: "The chasmfiend unleashes \na trumpeting roar. Each character within 30 feet of them \nmust make a DC 15 Discipline test. On a success, a character \nis Disoriented until the end of the chasmfiend’s next turn. \nOn a failure, a character is Stunned and Disoriented until \nthe end of the chasmfiend’s next turn. Chasmfiends and \ncharacters who can’t hear are unaffected by this action."
+- kind: Reaction
+  name: Agile Blow
+  desc: "Before an enemy the chasmfiend can sense \nwithin 30 feet of them spends focus, the chasmfiend moves \nwithin 5 feet of that enemy and uses their Claws action \nagainst that target. On a hit, the attack resolves as usual. \nOn a graze, instead of the attack’s usual effects, increase \nthe focus cost of the target’s action by 1. The target must \npay the increased cost or choose a different action."
+opportunity: "An enemy can spend #OPPORTUNITY# to prevent the chasm-\nfiend from spending focus until the end of the chasmfiend’s \nnext turn."
+complication: "The GM can spend #COMPLICATION# from an enemy’s test to \nhave the chasmfiend use their Trumpet action as ↩ without \nspending focus."

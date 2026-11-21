@@ -1,0 +1,44 @@
+name: Altered One (Boss Variant)
+tier: 3
+role: Boss
+size: Medium
+kind: Humanoid
+attributes:
+  strength: '1'
+  speed: '3'
+  intellect: '5'
+  willpower: '7'
+  awareness: '4'
+  presence: '3'
+defenses:
+  physical: '14'
+  cognitive: '22'
+  spiritual: '17'
+health:
+  value: 180
+  min: 144
+  max: 216
+focus: 9
+investiture: 9
+deflect:
+  value: 2
+  desc: carapace
+movement:
+  value: 30
+  extra: []
+  desc: null
+senses:
+  value: 20
+  desc: sight
+immunities:
+- Stunned
+- vital
+physical_skills: []
+cognitive_skills: []
+spiritual_skills: []
+surge_skills: []
+languages: null
+features: []
+actions: []
+opportunity: null
+complication: null

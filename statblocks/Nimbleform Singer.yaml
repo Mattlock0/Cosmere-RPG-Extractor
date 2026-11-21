@@ -1,0 +1,62 @@
+name: Nimbleform Singer
+tier: 1
+role: Rival
+size: Medium
+kind: Humanoid
+attributes:
+  strength: '1'
+  speed: '3'
+  intellect: '3'
+  willpower: '2'
+  awareness: '3'
+  presence: '2'
+defenses:
+  physical: '14'
+  cognitive: '15'
+  spiritual: '15'
+health:
+  value: 20
+  min: 15
+  max: 25
+focus: 4
+investiture: 0
+deflect: null
+movement:
+  value: 30
+  extra: []
+  desc: null
+senses:
+  value: 20
+  desc: sight
+immunities: []
+physical_skills:
+- Agility: '5'
+- Light Weaponry: '5'
+- Stealth: '4'
+cognitive_skills:
+- Crafting: '4'
+- Deduction: '5'
+- Lore: '4'
+spiritual_skills:
+- Perception: '5'
+- Survival: '5'
+surge_skills: []
+languages:
+- defined by culture
+features:
+- name: Deadly Speed
+  desc: "At the start of each scene, if the nimbleform \nsinger isn’t Surprised, they can take a fast turn before any \nother characters (this doesn’t count as their turn this round)."
+- name: Keen Senses
+  desc: "The nimbleform singer can spend 1 focus to \ngain an advantage on a Perception test (no action required)."
+actions:
+- kind: One
+  name: 'Strike: Mace'
+  desc: "Attack +5, reach 5 ft., one target. Graze: \n3 (1d6) impact damage. Hit: 8 (1d6 + 5) impact damage."
+- kind: One
+  name: 'Strike: Shortbow'
+  desc: "Attack +5, range 80/320 ft., one target. \nGraze: 3 (1d6) keen damage. Hit: 8 (1d6 + 5) keen damage."
+- kind: Two
+  name: Chosen Target (Costs 2 Focus)
+  desc: "The nimbleform singer \nchooses an enemy they can sense within 120 feet of them. \nFor 1 hour, when the nimbleform hits their chosen enemy \nwith a weapon attack, they deal an extra 3 (1d6) damage. \nIn addition, the nimbleform singer gains an advantage on \nSurvival tests to track that enemy."
+opportunity: null
+complication: null

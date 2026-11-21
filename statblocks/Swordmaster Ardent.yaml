@@ -1,0 +1,64 @@
+name: Swordmaster Ardent
+tier: 1
+role: Rival
+size: Medium
+kind: Humanoid
+attributes:
+  strength: '1'
+  speed: '3'
+  intellect: '0'
+  willpower: '1'
+  awareness: '3'
+  presence: '3'
+defenses:
+  physical: '14'
+  cognitive: '11'
+  spiritual: '16'
+health:
+  value: 22
+  min: 18
+  max: 26
+focus: 3
+investiture: 0
+deflect: null
+movement:
+  value: 30
+  extra: []
+  desc: null
+senses:
+  value: 20
+  desc: sight
+immunities: []
+physical_skills:
+- Agility: '5'
+- Heavy Weaponry: '3'
+- Light Weaponry: '5'
+cognitive_skills:
+- Discipline: '3'
+- Lore: '2'
+- Medicine: '2'
+spiritual_skills:
+- Insight: '5'
+- Leadership: '5'
+- Perception: '4'
+surge_skills: []
+languages:
+- defined by culture
+features:
+- name: Swordmaster
+  desc: "The swordmaster gains an advantage on \nInsight tests against any humanoid they’ve instructed before."
+actions:
+- kind: One
+  name: 'Strike: Sidesword'
+  desc: "Attack +5, reach 5 ft., one target. \nGraze: 3 (1d6) keen damage. Hit: 8 (1d6 + 5) keen damage."
+- kind: Two
+  name: Staggering Blow
+  desc: "Attack +5, reach 5 ft., one target. \nGraze: 3 (1d6) impact damage. Hit: 8 (1d6 + 5) impact \ndamage, and the target gains a disadvantage on the \nnext Discipline test they make before the end of the \nswordmaster’s next turn."
+- kind: Two
+  name: Disarm Opponent (Costs 1 Focus)
+  desc: "The swordmaster \nmoves up to 10 feet then attempts to disarm an enemy \nwithin reach who is wielding a melee weapon. The target \nmust succeed on a DC 15 Discipline test or drop their weapon \nand have it flung up to 15 feet away in any direction."
+- kind: Reaction
+  name: Parry
+  desc: "Before the swordmaster is hit by a melee attack, \nthey increase their Physical defense by 3 against that attack, \npotentially causing it to miss. To do so, the swordmaster must \nsense the attacker and be wielding a melee weapon."
+opportunity: null
+complication: null

@@ -1,0 +1,54 @@
+name: Yu-Thorak
+tier: 2
+role: Boss
+size: Huge
+kind: Animal
+attributes:
+  strength: '5'
+  speed: '4'
+  intellect: '1'
+  willpower: '3'
+  awareness: '4'
+  presence: '2'
+defenses:
+  physical: '19'
+  cognitive: '14'
+  spiritual: '16'
+health:
+  value: 126
+  min: 101
+  max: 151
+focus: 5
+investiture: 0
+deflect:
+  value: 2
+  desc: carapace
+movement:
+  value: 20
+  extra:
+  - value: 30
+    desc: swim
+  desc: null
+senses:
+  value: 20
+  desc: sight
+immunities:
+- Stunned
+physical_skills:
+- Athletics: '8'
+cognitive_skills:
+- Intimidation: '5'
+spiritual_skills:
+- Perception: '7'
+- Survival: ' 7'
+surge_skills: []
+languages:
+- none
+features:
+- name: Boss
+  desc: "The yu-thorak can take both a fast turn and a slow turn \neach round. After an enemy finishes a turn, the yu-thorak can \nspend 1 focus to immediately use an extra 1 or ▷. Additionally, \nthey can spend 1 focus on their turn to remove a condition \nfrom themself."
+- name: Armored Carapace
+  desc: The yu-thorak can’t be grazed.
+actions: []
+opportunity: null
+complication: null

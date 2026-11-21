@@ -1,0 +1,60 @@
+name: Midnight Essence
+tier: 3
+role: Rival
+size: Medium
+kind: Essence
+attributes:
+  strength: '5'
+  speed: '4'
+  intellect: '1'
+  willpower: '4'
+  awareness: '4'
+  presence: '2'
+defenses:
+  physical: '19'
+  cognitive: '15'
+  spiritual: '16'
+health:
+  value: 52
+  min: 42
+  max: 62
+focus: 6
+investiture: 0
+deflect: null
+movement:
+  value: 30
+  extra: []
+  desc: null
+senses:
+  value: 20
+  desc: smell
+immunities:
+- Restrained
+physical_skills:
+- Agility: '8'
+- Athletics: '9'
+cognitive_skills: []
+spiritual_skills:
+- Deception: '4'
+- Perception: '7'
+- Survival: '8'
+surge_skills: []
+languages:
+- none
+features:
+- name: Amorphous
+  desc: "The Midnight Essence can move through a \nspace as narrow as 1 inch wide."
+- name: Fear of Lightweaving
+  desc: "If a character uses the Illumination \nsurge while within 60 feet of the Midnight Essence, the \nMidnight Essence gains a disadvantage on attack rolls until \nthe end of its next turn."
+actions:
+- kind: One
+  name: 'Strike: Formed Weapon'
+  desc: "Attack +9, reach 10 ft., one \ntarget. Graze: 4 (1d8) impact or keen damage. Hit: 16 (1d8 \n+ 12) impact or keen damage, and the Midnight Essence can \nspend 1 focus to inflict one of the following conditions on the \ntarget: Afflicted [1d8 damage of the same type], Disoriented, \nProne, or Slowed."
+- kind: Two
+  name: Uncanny Nature
+  desc: "The Midnight Essence’s mannerisms \nunsettle its foes. Each enemy within 5 feet of the Midnight \nEssence must succeed on a DC 14 Discipline test or \nlose 1 focus."
+- kind: Reaction
+  name: Mimic Violence
+  desc: "After a character the Midnight Essence \ncan sense within 60 feet of it uses a free action or an action \nthat costs no more than ▶, the Midnight Essence crudely \ncopies the same action, choosing a new target if it wishes. \nThe Midnight Essence must be able to reasonably shift its \nform to mimic any objects or forces essential to that action, \nit can’t use an action requiring Investiture, and it must spend \nfocus if required by that action. \n\n Chapter 8: Adversaries and Bestiary 229"
+opportunity: null
+complication: null

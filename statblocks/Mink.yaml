@@ -1,0 +1,60 @@
+name: Mink
+tier: 1
+role: Rival
+size: Small
+kind: Animal
+attributes:
+  strength: '1'
+  speed: '3'
+  intellect: '1'
+  willpower: '0'
+  awareness: '3'
+  presence: '1'
+defenses:
+  physical: '14'
+  cognitive: '11'
+  spiritual: '14'
+health:
+  value: 10
+  min: 8
+  max: 12
+focus: 2
+investiture: 0
+deflect: null
+movement:
+  value: 30
+  extra: []
+  desc: null
+senses:
+  value: 40
+  desc: smell
+immunities: []
+physical_skills:
+- Agility: '4'
+- Stealth: '5'
+- Thievery: '5'
+cognitive_skills: []
+spiritual_skills:
+- Perception: '5'
+- Survival: '4'
+surge_skills: []
+languages:
+- none
+features:
+- name: Enhanced Senses
+  desc: |-
+    The mink gains an advantage on non-
+    attack tests that rely on smell.
+- name: Furtive
+  desc: Sneaking doesn’t cause the mink to become Slowed.
+- name: Nimble
+  desc: "The mink can move through enemy spaces and \ncan end their turn in the same space as a willing character. \nWhile occupying the same space as another character, the \nmink can’t be grazed and attacks against the mink gain a \ndisadvantage."
+actions:
+- kind: One
+  name: 'Strike: Bite'
+  desc: "Attack +4, reach 5 ft., one target. Graze: \n2 (1d4) keen damage. Hit: 6 (1d4 + 4) keen damage."
+- kind: One
+  name: Pickpocket
+  desc: "The mink makes a Thievery test against the \nPhysical defense of a character within 5 feet of them. On a \nsuccess, the mink secretly takes an object from the character \nthat weighs less than 5 pounds and that the character isn’t \nwearing or holding. On a failure, the mink doesn’t take an \nobject, and the target notices the attempted theft unless \nthe mink spends an Opportunity or 1 focus to avoid notice."
+opportunity: null
+complication: null

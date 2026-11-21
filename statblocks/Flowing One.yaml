@@ -1,0 +1,78 @@
+name: Flowing One
+tier: 2
+role: Rival
+size: Medium
+kind: Humanoid
+attributes:
+  strength: '1'
+  speed: '6'
+  intellect: '1'
+  willpower: '4'
+  awareness: '3'
+  presence: '2'
+defenses:
+  physical: '17'
+  cognitive: '15'
+  spiritual: '15'
+health:
+  value: 45
+  min: 35
+  max: 55
+focus: 6
+investiture: 5
+deflect:
+  value: 2
+  desc: carapace
+movement:
+  value: 40
+  extra: []
+  desc: null
+senses:
+  value: 20
+  desc: sight
+immunities:
+- Immobilized
+- Restrained
+- Stunned
+physical_skills:
+- Agility: '9'
+- Light Weaponry: '9'
+cognitive_skills:
+- Discipline: '7'
+spiritual_skills:
+- Perception: '6'
+- Survival: '6'
+surge_skills:
+- Abrasion: 9 (3 ranks)
+languages:
+- Dawnchant
+features:
+- name: Mobile
+  desc: "When the Flowing One willingly moves on their turn, \nthey can choose to pause moving and use another action \nbefore finishing their available movement. They can resume \nthat movement as ▷ any time before the end of their turn."
+actions:
+- kind: One
+  name: 'Strike: Raysium Dagger'
+  desc: "Attack +9, reach 5 ft., one target. \nGraze: 2 (1d4) keen damage. Hit: 11 (1d4 + 9) keen damage, \nand the target loses 1 Investiture."
+- kind: Free
+  name: Twin Daggers (Costs 2 Focus)
+  desc: "The Flowing One makes an \nadditional Raysium Dagger attack (no action required)."
+- kind: One
+  name: Hair Spike
+  desc: "Attack +9, reach 5 ft., one target. Graze: 2 \n(1d4) keen damage. Hit: 11 (1d4 + 9) keen damage."
+- kind: One
+  name: Surge of Abrasion (Costs 1 Investiture)
+  desc: "The Flowing One \nchooses a Large (10-foot) area or object within 30 feet of \nthem to alter the friction of. \n\n Depending on the nature of the alteration, this can cause \nan effect in that area such as making the ground into difficult \nterrain, making the ground slick to knock enemies Prone, or \nmaking a foe’s non-Invested weapon nearly impossible to \nhold. If the effect would apply a condition or cause a char-\nacter to drop something, they can avoid it with a successful \nDC 15 Agility or Athletics test."
+- kind: Free
+  name: Coarse Grip (Costs 1 Investiture)
+  desc: "The Flowing One \nstrategically increases the friction of some parts of their \nbody. Until the end of their next turn, their Physical tests \nhave an Opportunity range of 18-20, and they can spend  \non any physical test to knock an enemy within 5 feet Prone."
+- kind: Free
+  name: Regenerate (Costs 1 Investiture)
+  desc: "The Flowing One \nrecovers 5 (1d6 + 2) health. They can use this free action \neven while Unconscious or otherwise prevented from \nusing actions."
+- kind: Free
+  name: Skate
+  desc: "The Flowing One moves up to their movement rate \nin a straight line. They can spend 1 focus (no action required) \nto avoid triggering Reactive Strikes during this movement."
+- kind: Reaction
+  name: Deft Dodge (Costs 1 Focus)
+  desc: "Before an attack hits the \nFlowing One, they change that hit to a graze, then they can \nuse the Disengage action as ▷."
+opportunity: "An enemy can spend #OPPORTUNITY# to prevent the Flowing \nOne from using their Mobile feature and their Surge of \nAbrasion, Regenerate, and Skate actions until the end of \nthe Flowing One’s next turn."
+complication: "The GM can spend #COMPLICATION# from an enemy’s test to \nremove the focus costs for the Flowing One’s Coarse Grip \naction and Skate free action until the end of the Flowing \nOne’s next turn.\nFlowing One Tactics"

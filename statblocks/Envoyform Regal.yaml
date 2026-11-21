@@ -1,0 +1,57 @@
+name: Envoyform Regal
+tier: 2
+role: Minion
+size: Medium
+kind: Humanoid
+attributes:
+  strength: '0'
+  speed: '1'
+  intellect: '3'
+  willpower: '2'
+  awareness: '4'
+  presence: '4'
+defenses:
+  physical: '11'
+  cognitive: '15'
+  spiritual: '18'
+health:
+  value: 18
+  min: 14
+  max: 22
+focus: 4
+investiture: 0
+deflect: null
+movement:
+  value: 25
+  extra: []
+  desc: null
+senses:
+  value: 20
+  desc: sight
+immunities: []
+physical_skills:
+- Light Weaponry: '4'
+cognitive_skills:
+- Discipline: '4'
+spiritual_skills:
+- Deception: '7'
+- Insight: '7'
+- Leadership: '7'
+- Persuasion: '7'
+surge_skills: []
+languages:
+- all
+features:
+- name: Minion
+  desc: "The envoyform’s attacks can’t critically hit, and \nthey’re immediately defeated when they suffer an injury."
+- name: Read Body Language
+  desc: "The envoyform gains an advantage \non Insight tests made to interpret the desires or intentions \nof others."
+actions:
+- kind: One
+  name: 'Strike: Staff'
+  desc: "Attack +4, reach 5 ft., one target. Graze: 3 \n(1d6) impact damage. Hit: 7 (1d6 + 4) impact damage."
+- kind: One
+  name: Rousing Presence
+  desc: "An ally the envoyform can influence \nbecomes Determined until the ally benefits from that \ncondition or until the scene ends."
+opportunity: null
+complication: null

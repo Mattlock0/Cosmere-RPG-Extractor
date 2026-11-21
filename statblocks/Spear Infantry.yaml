@@ -1,0 +1,65 @@
+name: Spear Infantry
+tier: 1
+role: Minion
+size: Medium
+kind: Humanoid
+attributes:
+  strength: '2'
+  speed: '2'
+  intellect: '1'
+  willpower: '1'
+  awareness: '2'
+  presence: '1'
+defenses:
+  physical: '14'
+  cognitive: '12'
+  spiritual: '13'
+health:
+  value: 14
+  min: 11
+  max: 17
+focus: 3
+investiture: 0
+deflect:
+  value: 2
+  desc: chain
+movement:
+  value: 25
+  extra: []
+  desc: null
+senses:
+  value: 10
+  desc: sight
+immunities: []
+physical_skills:
+- Athletics: '4'
+- Heavy Weaponry: '4'
+- ? "Light \nWeaponry"
+  : '3'
+cognitive_skills:
+- Discipline: '2'
+- Intimidation: '3'
+spiritual_skills:
+- Perception: '4'
+surge_skills: []
+languages:
+- defined by culture
+features:
+- name: Minion
+  desc: "The spear infantry’s attacks can’t critically hit, and \nthey’re immediately defeated when they suffer an injury."
+- name: Martial Drill
+  desc: "At the start of each scene, if the spear infantry \nhas their shield and isn’t Surprised, they gain the benefits of \nthe Brace action until the start of their first run."
+- name: Military Tactics
+  desc: "Once per round, the spear infantry can \nspend 1 additional focus to use the Aid or Reactive Strike \nreaction without using their ↻."
+actions:
+- kind: One
+  name: 'Strike: Shortspear'
+  desc: "Attack +3, reach 5 ft., one target. \nGraze: 4 (1d8) keen damage. Hit: 7 (1d8 + 3) keen damage, \nand if the target is Prone, they take an extra 4 (1d8) \nkeen damage."
+- kind: One
+  name: 'Strike: Shortbow'
+  desc: "Attack +3, range 80/320 ft., one target. \nGraze: 3 (1d6) keen damage. Hit: 6 (1d6 + 3) keen damage."
+- kind: One
+  name: Shield Bash
+  desc: "The spear infantry makes an Athletics test \nagainst the target’s Physical defense, knocking them Prone \non a success."
+opportunity: null
+complication: null

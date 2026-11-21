@@ -1,0 +1,55 @@
+name: Commoner
+tier: 1
+role: Minion
+size: Medium
+kind: Humanoid
+attributes:
+  strength: '0'
+  speed: '1'
+  intellect: '1'
+  willpower: '0'
+  awareness: '1'
+  presence: '0'
+defenses:
+  physical: '11'
+  cognitive: '12'
+  spiritual: '11'
+health:
+  value: 10
+  min: 8
+  max: 12
+focus: 2
+investiture: 0
+deflect: null
+movement:
+  value: 25
+  extra: []
+  desc: null
+senses:
+  value: 10
+  desc: sight
+immunities: []
+physical_skills:
+- Athletics: '1'
+cognitive_skills:
+- Crafting: '2'
+spiritual_skills:
+- Insight: '2'
+- Perception: '2'
+surge_skills: []
+languages:
+- defined by culture
+features:
+- name: Minion
+  desc: "The commoner’s attacks can’t critically hit, and \nthey’re immediately defeated when they suffer an injury."
+- name: Capable
+  desc: "The commoner has a utility expertise in one \nprofession, and they gain an advantage on skill tests \nrelated to that profession."
+actions:
+- kind: One
+  name: 'Strike: Improvised Weapon'
+  desc: "Attack +1, reach 5 ft., one \ntarget. On a Complication, this improvised weapon is \ndestroyed. Graze: 2 (1d4) impact damage. Hit: 3 (1d4 + 1) \nimpact damage."
+- kind: Reaction
+  name: Distract (Costs 1 Focus)
+  desc: "When an ally makes a test \nagainst an enemy who is within reach of the commoner, \nthe commoner grants the ally an advantage on that test."
+opportunity: null
+complication: null

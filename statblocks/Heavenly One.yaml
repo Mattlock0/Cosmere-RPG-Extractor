@@ -1,0 +1,67 @@
+name: Heavenly One
+tier: 3
+role: Rival
+size: Medium
+kind: Humanoid
+attributes:
+  strength: '3'
+  speed: '5'
+  intellect: '1'
+  willpower: '4'
+  awareness: '6'
+  presence: '2'
+defenses:
+  physical: '18'
+  cognitive: '15'
+  spiritual: '18'
+health:
+  value: 58
+  min: 46
+  max: 70
+focus: 6
+investiture: 8
+deflect:
+  value: 1
+  desc: carapace
+movement:
+  value: 40
+  extra:
+  - value: 30
+    desc: fly
+  desc: null
+senses:
+  value: 50
+  desc: sight
+immunities: []
+physical_skills:
+- Agility: '9'
+- Heavy Weaponry: '7'
+- ? "Light \nWeaponry"
+  : '9'
+cognitive_skills:
+- Discipline: '8'
+- Intimidation: '8'
+spiritual_skills:
+- Leadership: '6'
+- Perception: '10'
+- Survival: '10'
+surge_skills:
+- Gravitation: 10 (4 ranks)
+languages:
+- Dawnchant
+features:
+- name: Invariable Flight
+  desc: "The Heavenly One can only fly using the \nMove action once per turn."
+- name: Skyborn
+  desc: "The Heavenly One doesn’t trigger Reactive Strikes \nwhile flying."
+- name: Harry the Foe
+  desc: "When the Heavenly One hits with an \nattack immediately after flying at least 15 feet, the target \nloses 1 focus."
+actions:
+- kind: One
+  name: 'Strike: Raysium Lance'
+  desc: "Attack +9, reach 10 ft., one target. \nGraze: 4 (1d8) keen damage. Hit: 16 (1d8 + 12) keen damage, \nand the target loses 1 Investiture."
+- kind: One
+  name: Surge of Gravitation (Costs 1 Investiture)
+  desc: "The Heavenly \nOne performs a Basic Lashing on a Huge (15-foot) or smaller \ncharacter or non-Invested object within their reach that isn’t \nbeing worn or carried. An object Lashed in this way moves up \nto 30 feet in any direction. An ally Lashed in this way gains \na 30-foot flying rate until the end of the Heavenly One’s \n\nnext turn, but that ally can only fly using the Move action \nonce per turn.\n To Lash an enemy, the Heavenly One makes a Gravitation \ntest against the enemy’s Physical defense. On a success, \nthey move the target up to 30 feet in any direction, and the \ntarget becomes Restrained until the start of the Heavenly \nOne’s next turn. If the target passes within reach of an object, \nthey can make a DC 16 Agility test, grabbing the object and \nstopping this forced movement on a success."
+opportunity: null
+complication: null

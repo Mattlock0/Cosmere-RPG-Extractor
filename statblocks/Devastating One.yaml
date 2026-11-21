@@ -1,0 +1,70 @@
+name: Devastating One
+tier: 2
+role: Rival
+size: Medium
+kind: Humanoid
+attributes:
+  strength: '2'
+  speed: '4'
+  intellect: '6'
+  willpower: '3'
+  awareness: '4'
+  presence: '1'
+defenses:
+  physical: '16'
+  cognitive: '19'
+  spiritual: '15'
+health:
+  value: 41
+  min: 34
+  max: 48
+focus: 5
+investiture: 6
+deflect:
+  value: 2
+  desc: carapace
+movement:
+  value: 30
+  extra: []
+  desc: null
+senses:
+  value: 20
+  desc: sight
+immunities: []
+physical_skills:
+- Agility: '7'
+- Athletics: '5'
+- Light Weaponry: '7'
+cognitive_skills:
+- Discipline: '7'
+- Intimidation: '7'
+spiritual_skills:
+- Perception: '6'
+- Survival: '6'
+surge_skills:
+- Division: 9 (3 ranks)
+languages:
+- Dawnchant
+features:
+- name: Instinctive Aggression
+  desc: "It costs the Devastating One no \nfocus to use the Reactive Strike reaction."
+- name: Shroud of Dust
+  desc: "When an enemy makes a ranged attack \nor other test against the Devastating One from at least \n25 feet away, if that test relies on sight or smell, it gains a \ndisadvantage."
+actions:
+- kind: One
+  name: 'Strike: Claws'
+  desc: "Attack +7, reach 5 ft., one target. Graze: 2 \n(1d4) keen damage and 3 (1d6) spirit damage. Hit: 9 (1d4 + 7) \nkeen damage and 3 (1d6) spirit damage."
+- kind: Two
+  name: Devastating Touch
+  desc: "Attack +9, reach 5 ft., one \ntarget. Graze: 10 (3d6) spirit damage. Hit: 19 (3d6 + 9) \nspirit damage."
+- kind: Two
+  name: Surge of Division (Costs 2 Investiture)
+  desc: "The Devastating \nOne chooses a Large (10-foot) object within 30 feet of them \nthat isn’t being worn or held, or a portion of such an object, \ndestroying it in a manner of their choosing. \n Depending on the nature of the destruction, this can cause \nan effect such as obscuring the area with dust, opening a \npassage in a wall, triggering a rockslide that deals damage or \napplies the Restrained condition, or electrifying the area with \na blast of light and heat that applies the Disoriented condi-\ntion. Each character potentially affected by that destruction \nmust make a DC 15 Agility or Athletics test. On a failure, a \ncharacter takes 18 (4d8) damage of an appropriate type, \nor they otherwise suffer an effect that fits the destruction. \nOn a success, a character takes no damage and suffers no \nother effect."
+- kind: Free
+  name: Regenerate (Costs 1 Investiture)
+  desc: "The Devastating One \nrecovers 5 (1d6 + 2) health. They can use this free action \neven while Unconscious or otherwise prevented from \nusing actions."
+- kind: Reaction
+  name: Demolish Weapon
+  desc: "After the Devastating One is hit \nor grazed by a non-Invested weapon, they can turn that \nweapon to dust."
+opportunity: "An enemy can spend #OPPORTUNITY# to disable the \nDevastating One’s Shroud of Dust feature and prevent \nthem from using their Surge of Division and Regenerate \nactions until the end of the Devastating One’s next turn."
+complication: "The GM can spend #COMPLICATION# from an enemy’s test \nto have the Devastating One use either their Claws or \nDevastating Touch action as ↩. When they do, they gain \nan advantage on that attack test."

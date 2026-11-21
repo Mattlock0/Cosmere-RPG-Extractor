@@ -1,0 +1,66 @@
+name: Magnified One
+tier: 3
+role: Boss
+size: Large
+kind: Humanoid
+attributes:
+  strength: '7'
+  speed: '1'
+  intellect: '3'
+  willpower: '3'
+  awareness: '6'
+  presence: '2'
+defenses:
+  physical: '18'
+  cognitive: '16'
+  spiritual: '18'
+health:
+  value: 200
+  min: 160
+  max: 240
+focus: 7
+investiture: 8
+deflect:
+  value: 3
+  desc: carapace
+movement:
+  value: 25
+  extra: []
+  desc: null
+senses:
+  value: 50
+  desc: sight
+immunities:
+- Stunned
+physical_skills:
+- Athletics: '10'
+- Heavy Weaponry: '11'
+cognitive_skills:
+- Discipline: '6'
+- Intimidation: '4'
+spiritual_skills:
+- Leadership: '5'
+- Perception: '10'
+surge_skills:
+- Progression: 10 (4 ranks)
+languages:
+- Dawnchant
+features:
+- name: Boss
+  desc: "The Magnified One can take both a fast turn and a \nslow turn each round. After an enemy finishes a turn, the \nMagnified One can spend 1 focus to immediately use an extra \n▶ or ▷. Additionally, they can spend 1 focus on their turn to \nremove a condition from themself."
+- name: External Carapace
+  desc: "The Magnified One can use their \ncarapace like a shield, allowing them to use the Brace action."
+- name: Shell Binding
+  desc: "When the Magnified One succeeds on the \nGrapple action against a target, they can spend 1 Investiture \nto grow a carapace shell over the target, causing the target \nto also become Immobilized. Even if the target is no longer in \nthe Magnified One’s reach, the target remains Immobilized \nand Restrained until the target or a character who can reach \nthem succeeds on a DC 18 Athletics test to free them from \nthe carapace."
+actions:
+- kind: One
+  name: 'Strike: Carapace Weapon'
+  desc: "Attack +11, reach 5 ft., \none target. Graze: 7 (2d6) impact or keen damage. \nHit: 21 (2d6 + 14) impact or keen damage."
+- kind: One
+  name: 'Strike: Spike Spear (Costs 1 Investiture)'
+  desc: "Attack +11, \nrange 60 ft., one target. Graze: 5 (1d10) keen damage. \nHit: 19 (1d10 + 14) keen damage."
+- kind: One
+  name: Grow Carapace (Costs 1 Investiture)
+  desc: "The Magnified \nOne grows their carapace for additional armor or spikes, \ngaining the corresponding benefit:"
+opportunity: null
+complication: null

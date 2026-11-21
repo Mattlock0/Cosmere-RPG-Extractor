@@ -1,0 +1,46 @@
+name: Ylt
+tier: 1
+role: Boss
+size: Medium
+kind: Humanoid
+attributes:
+  strength: '2'
+  speed: '3'
+  intellect: '3'
+  willpower: '3'
+  awareness: '3'
+  presence: '4'
+defenses:
+  physical: '15'
+  cognitive: '16'
+  spiritual: '17'
+health:
+  value: 80
+  min: 66
+  max: 94
+focus: 5
+investiture: 6
+deflect: null
+movement:
+  value: 30
+  extra: []
+  desc: null
+senses:
+  value: 20
+  desc: sight
+immunities: []
+physical_skills:
+- Light Weaponry: '5'
+cognitive_skills:
+- Deduction: '6'
+- Discipline: '6'
+spiritual_skills:
+- Insight: '5'
+- Leadership: '6'
+- Perception: '5'
+surge_skills: []
+languages: null
+features: []
+actions: []
+opportunity: null
+complication: null

@@ -1,0 +1,75 @@
+name: Dustbringer of the Third Ideal
+tier: 3
+role: Rival
+size: Medium
+kind: Humanoid
+attributes:
+  strength: '2'
+  speed: '4'
+  intellect: '4'
+  willpower: '3'
+  awareness: '4'
+  presence: '1'
+defenses:
+  physical: '16'
+  cognitive: '17'
+  spiritual: '15'
+health:
+  value: 47
+  min: 37
+  max: 57
+focus: 5
+investiture: 6
+deflect:
+  value: 2
+  desc: chain
+movement:
+  value: 40
+  extra: []
+  desc: 30 ft. while Investiture is 0
+senses:
+  value: 20
+  desc: sight
+immunities: []
+physical_skills:
+- Agility: '8'
+- Light Weaponry: '8'
+- Stealth: '8'
+cognitive_skills:
+- Discipline: '6'
+- Intimidation: '6'
+spiritual_skills:
+- Leadership: '5'
+- Perception: '7'
+surge_skills:
+- Abrasion: 7 (3 ranks)
+- Division: 8 (4 ranks)
+languages:
+- defined by culture
+features:
+- name: Slippery
+  desc: "While they have 1 Investiture or more, the \nDustbringer can’t be grazed and Reactive Strikes against \nthem gain a disadvantage."
+actions:
+- kind: One
+  name: 'Strike: Shardblade'
+  desc: "Attack +8, reach 5 ft., one target. \nGraze: 11 (2d10) spirit damage. Hit: 19 (2d10 + 8) spirit \ndamage, and the Dustbringer can spend 1 focus to use \nthe Disengage action as ▷."
+- kind: One
+  name: 'Strike: Shortbow'
+  desc: "Attack +8, range 80/320 ft., one target. \nGraze: 3 (1d6) keen damage. Hit: 11 (1d6 + 8) keen damage."
+- kind: One
+  name: Decaying Touch (Costs 1 Investiture)
+  desc: "Attack +8 vs. \nSpiritual, reach 10 ft., one target. Graze: 16 (3d10) spirit \ndamage. Hit: 24 (3d10 + 8) spirit damage, and the target \nmust succeed on a DC 14 Agility test or their armor rusts \nand decays, permanently decreasing its deflect value by \n\n1. Armor damaged in this way can be repaired with proper \nmaterials as a downtime activity."
+- kind: Two
+  name: Burst of Flame (Costs 2 Investiture)
+  desc: "The Dustbringer \nemits a burst of fire that deals 6 (1d12) energy damage to \neach character within 10 feet of them and sets unattended \nobjects in that area ablaze. Additionally, the Dustbringer can \nspend 1 focus or more to shower sparks onto that number of \nenemies within 30 feet of them; each target must succeed \non a DC 14 Agility test or lose one ▶ on their next turn."
+- kind: One
+  name: Eroding Escape (Costs 1 Investiture)
+  desc: "The Dustbringer \ntargets themself or an ally in reach, ending one condition on \nthem that is either applying the Immobilized condition, the \nRestrained condition, or a disadvantage on any physical test."
+- kind: Free
+  name: Regenerate (Costs 1 Investiture)
+  desc: "The Dustbringer \nrecovers 6 (1d6 + 3) health. They can use this free action \neven while Unconscious or otherwise prevented from \nusing actions."
+- kind: Free
+  name: Skate (Costs 1 Focus)
+  desc: "The Dustbringer moves up to their \nmovement rate."
+opportunity: "An enemy can spend #OPPORTUNITY# to prevent the Dust-\nbringer from using their Burst of Flame and Regenerate \nactions until the end of the Dustbringer’s next turn."
+complication: "The GM can spend #COMPLICATION# from an enemy’s test \nto remove the Investiture cost from the Dustbringer’s \nDecaying Touch action and Skate free action until the \nend of the Dustbringer’s next turn."

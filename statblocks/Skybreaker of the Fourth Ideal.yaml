@@ -1,0 +1,83 @@
+name: Skybreaker of the Fourth Ideal
+tier: 4
+role: Rival
+size: Medium
+kind: Humanoid
+attributes:
+  strength: 5*
+  speed: 5*
+  intellect: '5'
+  willpower: '4'
+  awareness: '5'
+  presence: '3'
+defenses:
+  physical: '16'
+  cognitive: '19'
+  spiritual: '18'
+health:
+  value: 65
+  min: 50
+  max: 80
+focus: 6
+investiture: 7
+deflect:
+  value: 5
+  desc: Radiant Shardplate
+movement:
+  value: 40
+  extra: []
+  desc: 30 ft. without Shardplate
+senses:
+  value: 50
+  desc: sight
+immunities: []
+physical_skills:
+- Agility: 10*
+- Heavy Weaponry: 9*
+- ? "Light \nWeaponry"
+  : 10*
+cognitive_skills:
+- Deduction: '9'
+- Discipline: '8'
+- Intimidation: '9'
+- Lore: '8'
+spiritual_skills:
+- Insight: '9'
+- Leadership: '8'
+- Perception: '8'
+surge_skills:
+- Division: 8 (3 ranks)
+- Gravitation: 9 (4 ranks)
+languages:
+- defined by culture
+features:
+- name: Radiant Shardplate (4 Charges)
+  desc: "The Skybreaker is \nequipped with Shardplate. Before they take damage, they \ncan expend a charge (no action required) to increase their \ndeflect value against that damage by 10. While the armor \nhas charges, all Invested tests against the Skybreaker gain \na disadvantage, and the armor’s deflect value applies to all \ndamage types. After the armor runs out of charges, some of \nthe Skybreaker’s attributes and skills are reduced by 2, along \nwith their related modifiers; these statistics are marked with \nan asterisk (*)."
+- name: Breakable Armor
+  desc: "After the Skybreaker is hit by an attack, \nthe attacker can spend #OPPORTUNITY# to cause the Skybreaker’s \nShardplate to lose 1 charge."
+- name: Truthseeker
+  desc: "The Skybreaker gains an advantage on \nDeduction and Insight tests made to ascertain truth."
+actions:
+- kind: One
+  name: 'Strike: Shardblade'
+  desc: "Attack +9*, reach 5 ft., one \ntarget. Graze: 11 (2d10) spirit damage. Hit: 20 (2d10 + 9) \nspirit damage."
+- kind: One
+  name: Lashing Shot (Costs 1 Investiture)
+  desc: "Attack +9*, range \n30 ft., one target. Graze: 13 (2d12) keen or impact damage. \nHit: 22 (2d12 + 9*) keen or impact damage."
+- kind: Two
+  name: Inescapable Decay (Costs 1 Investiture)
+  desc: "Attack +8, \nrange 30 ft., one target who is touching the same solid \n\nsurface as the Skybreaker. Graze: 18 (4d8) spirit damage. \nHit: 26 (4d8 + 8) spirit damage, and the target must \nsucceed on a DC 16 Agility test or their armor rusts and \ndecays, permanently decreasing its deflect value by 1. \nArmor damaged in this way can be repaired with proper \nmaterials as a downtime activity."
+- kind: One
+  name: Gravitational Support (Costs 1 Investiture)
+  desc: "The \nSkybreaker gains a flying rate of 40 feet until the start \nof their next turn. At the start of each of their turns, they \ncan spend 1 Investiture to maintain this effect for an \nadditional round.\n Alternatively, they can infuse an ally with a flying rate \nof 40 feet until the end of the ally’s next turn. When the \nSkybreaker does so, they can spend additional Investiture \nto extend this effect for a number of rounds equal to the \nInvestiture spent."
+- kind: One
+  name: Offensive Gravitation (Costs 1 Investiture)
+  desc: "The \nSkybreaker makes a Gravitation test against the Physical \ndefense of a target within reach. On a success, they move \nthe target up to 40 feet in any direction, and the target \nbecomes Restrained until the start of the Skybreaker’s \nnext turn. If the target hits an object or surface, they take \n13 (2d12) impact damage. If the target passes within reach \nof an object that they aren’t going to hit, they can make a \nDC 16 Agility test, grabbing the object and stopping this \nforced movement on a success."
+- kind: Free
+  name: Regenerate (Costs 1 Investiture)
+  desc: "The Skybreaker \nrecovers 7 (1d6 + 4) health. They can use this free action \neven while Unconscious or otherwise prevented from \nusing actions."
+- kind: Reaction
+  name: Menace
+  desc: "After the Skybreaker is hit with an attack, they \nmake an Intimidation test against the attacker’s Cognitive \ndefense. On a success, the attacker loses 1d4 focus."
+opportunity: "An enemy can spend #OPPORTUNITY# to prevent the \nSkybreaker from using their Offensive Gravitation, Distant \nDecay, and Regenerate actions until the end of the \nSkybreaker’s next turn."
+complication: "The GM can spend #COMPLICATION# from an enemy’s test to \nhave the Skybreaker use their Distant Decay action as ↩."

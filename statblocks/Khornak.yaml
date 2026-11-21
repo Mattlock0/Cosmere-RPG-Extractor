@@ -1,0 +1,62 @@
+name: Khornak
+tier: 1
+role: Rival
+size: Medium
+kind: Animal
+attributes:
+  strength: '3'
+  speed: '2'
+  intellect: '0'
+  willpower: '2'
+  awareness: '2'
+  presence: '0'
+defenses:
+  physical: '15'
+  cognitive: '12'
+  spiritual: '12'
+health:
+  value: 26
+  min: 20
+  max: 32
+focus: 4
+investiture: 0
+deflect:
+  value: 2
+  desc: carapace
+movement:
+  value: 25
+  extra:
+  - value: 30
+    desc: swim
+  desc: null
+senses:
+  value: 10
+  desc: sight
+immunities: []
+physical_skills:
+- Athletics: '5'
+- Stealth: '4'
+cognitive_skills: []
+spiritual_skills:
+- Perception: '3'
+- Survival: '4'
+surge_skills: []
+languages:
+- none
+features:
+- name: Terrifying Ambush
+  desc: "At the start of each scene, each enemy \nwho can sense the khornak must make a DC 14 Discipline test \n(no action required). On a failure, that enemy can’t take a fast \nturn this round unless they spend 2 focus."
+- name: Ruthless Predator
+  desc: "When the khornak attacks and hits an \nenemy who hasn’t taken a turn yet this round, the attack \ndeals an extra 1d8 damage."
+actions:
+- kind: One
+  name: 'Strike: Crushing Jaw'
+  desc: "Attack +5, reach 5 ft., one target. \nGraze: 4 (1d8) impact damage. Hit: 9 (1d8 + 5) impact \ndamage, and the target becomes Restrained by the \nkhornak’s jaw while the khornak remains within 5 feet of \nthem. The khornak can spend 1 focus to also make the target \nAfflicted [1d4 vital] until the target regains at least 1 health. \nAs ▶▶, the target or a character who can reach them can \nmake a DC 16 Agility or Athletics test, ending the Restrained \ncondition on a success.\n While the khornak is restraining this target, the khornak \ncan’t make another Crushing Jaw attack."
+- kind: One
+  name: Tail Sweep
+  desc: "Attack +5, reach 5 ft., one target. The khornak \ncan spend up to 2 focus to target that many additional \ntargets with the same attack. Graze: 3 (1d6) impact damage. \nHit: 8 (1d6 + 5) impact damage, and the target must succeed \non a DC 15 Athletics test or be knocked Prone."
+- kind: One
+  name: Drag
+  desc: "The khornak moves up to 15 feet in any direction \nwhile dragging an enemy they have Restrained behind them."
+opportunity: null
+complication: null

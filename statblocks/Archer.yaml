@@ -1,0 +1,64 @@
+name: Archer
+tier: 1
+role: Minion
+size: Medium
+kind: Humanoid
+attributes:
+  strength: '2'
+  speed: '1'
+  intellect: '2'
+  willpower: '1'
+  awareness: '2'
+  presence: '1'
+defenses:
+  physical: '13'
+  cognitive: '13'
+  spiritual: '13'
+health:
+  value: 12
+  min: 9
+  max: 15
+focus: 3
+investiture: 0
+deflect:
+  value: 1
+  desc: leather
+movement:
+  value: 25
+  extra: []
+  desc: null
+senses:
+  value: 10
+  desc: sight
+immunities: []
+physical_skills:
+- Agility: '3'
+- Heavy Weaponry: '4'
+- ? "Light \nWeaponry"
+  : '3'
+cognitive_skills:
+- Discipline: '3'
+spiritual_skills:
+- Perception: '4'
+- Survival: '3'
+surge_skills: []
+languages:
+- defined by culture
+features:
+- name: Minion
+  desc: "The archer’s attacks can’t critically hit, and they’re \nimmediately defeated when they suffer an injury."
+actions:
+- kind: One
+  name: 'Strike: Knife'
+  desc: "Attack +3, reach 5 ft., one target. Graze: \n2 (1d4) keen damage. Hit: 5 (1d4 + 3) keen damage."
+- kind: One
+  name: 'Strike: Longbow'
+  desc: "Attack +4, range 150/600 ft., \none target. Graze: 3 (1d6) keen damage. Hit: 7 (1d6 + 4) \nkeen damage."
+- kind: Free
+  name: Take Aim
+  desc: "On the archer’s first turn of each scene, \nif they aren’t Surprised, they can use the Gain Advantage \naction as ▷."
+- kind: Reaction
+  name: Immobilizing Shot (Costs 1 Focus)
+  desc: "When an enemy the \narcher can sense moves while the archer is within 150 feet \nof them, the archer makes a Longbow attack against them. \nOn a hit, the target is also Immobilized until the end of the \narcher’s next turn."
+opportunity: null
+complication: null

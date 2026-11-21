@@ -1,0 +1,62 @@
+name: Larkin
+tier: 2
+role: Rival
+size: Small
+kind: Animal
+attributes:
+  strength: '1'
+  speed: '3'
+  intellect: '1'
+  willpower: '2'
+  awareness: '3'
+  presence: '1'
+defenses:
+  physical: '14'
+  cognitive: '13'
+  spiritual: '14'
+health:
+  value: 14
+  min: 12
+  max: 16
+focus: 4
+investiture: 5
+deflect:
+  value: 2
+  desc: carapace
+movement:
+  value: 30
+  extra:
+  - value: 20
+    desc: fly
+  desc: null
+senses:
+  value: 20
+  desc: sight
+immunities: []
+physical_skills:
+- Agility: '5'
+cognitive_skills: []
+spiritual_skills:
+- Insight: '4'
+- Perception: '5'
+- Survival: '4'
+surge_skills: []
+languages:
+- "understands every Rosharan language, but \ncan’t speak"
+features:
+- name: Hungry for Light
+  desc: "The larkin begins the scene with 1d4 \nInvestiture, rather than their usual maximum of 5."
+- name: Weak Wings
+  desc: "The larkin can’t fly further than their flying rate \non a turn, even if they use the Move action again."
+actions:
+- kind: One
+  name: Bite
+  desc: "Attack +5, reach 5 ft., one target. Graze: 2 (1d4) \nkeen damage. Hit: 7 (1d4 + 5) keen damage, and the \nlarkin can spend 2 focus to use their Drain Light (no action \nrequired) on that target or an effect infusing them. The larkin \nautomatically succeeds on their Agility test to do so."
+- kind: Two
+  name: Drain Light
+  desc: "If the larkin isn’t at full Investiture, they \nchoose one of the following targets within 5 feet of them, \ndraining the chosen target of power:\n ◆ Object with Charges. A fabrial or other object with \ncharges loses 2 (1d4) charges.\n ◆ Group of Spheres. Up to 2 (1d4) infused marks or \nbroams within range lose the Stormlight or other \nLight infused in them.\n ◆ Infused Object or Character. The target (or effect \ninfused in the target) loses 2 (1d4) Investiture.\n\nIf the target is a character, or if it is an object worn or held \nby a character, the larkin must succeed on an Agility test \nagainst that character’s Spiritual defense or the target \nisn’t drained.\n The larkin regains the same amount of Investiture as \nthey drained from the target. A character wearing Invested \nShardplate can’t have their Investiture drained in this way, \nbut the Shardplate itself can be drained of charges."
+- kind: Free
+  name: Invested Healing
+  desc: "The larkin can spend 1 Investiture \nto recover 5 (1d6 + 2) health."
+opportunity: null
+complication: null

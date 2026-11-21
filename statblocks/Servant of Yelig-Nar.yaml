@@ -1,0 +1,81 @@
+name: Servant of Yelig-Nar
+tier: 4
+role: Boss
+size: Large
+kind: Humanoid
+attributes:
+  strength: '7'
+  speed: '6'
+  intellect: '4'
+  willpower: '6'
+  awareness: '5'
+  presence: '2'
+defenses:
+  physical: '23'
+  cognitive: '20'
+  spiritual: '17'
+health:
+  value: 240
+  min: 200
+  max: 280
+focus: 10
+investiture: 9
+deflect:
+  value: 4
+  desc: carapace
+movement:
+  value: 40
+  extra: []
+  desc: null
+senses:
+  value: 50
+  desc: sight
+immunities:
+- Exhausted
+- Stunned
+- Surprised
+physical_skills:
+- Agility: '11'
+- Athletics: '12'
+- Heavy Weaponry: '12'
+- Light Weaponry: '11'
+cognitive_skills:
+- Intimidation: '11'
+spiritual_skills:
+- Perception: '10'
+surge_skills:
+- Abrasion: 10 (4 ranks)
+- Cohesion: 10 (4 ranks)
+- Division: 8 (4 ranks)
+- Gravitation: 9 (4 ranks)
+- Illumination: 6 (4 ranks)
+- Progression: 9 (4 ranks)
+- Tension: 11 (4 ranks)
+- Transformation: 10 (4 ranks)
+- Transportation: 8 (4 ranks)
+languages:
+- those known by host
+features:
+- name: Boss
+  desc: "The servant of Yelig-nar can take both a fast turn and \na slow turn each round. After an enemy finishes a turn, the \nservant of Yelig-nar can spend 1 focus to immediately use \nan extra ▶ or ▷. Additionally, they can spend 1 focus on their \nturn to remove a condition from themself."
+- name: Blightwind’s Host.
+  desc: "When the servant of Yelig-nar dies, their \nsoul is consumed by the Unmade and unable to form in the \nCognitive Realm, and Yelig-nar escapes from the corpse as \nblack smoke."
+- name: Crystal Carapace
+  desc: "Before the servant of Yelig-nar is hit by \nan attack, they can spend 1 focus to turn it into a graze (no \naction required). Additionally, they can use their carapace like \na shield, allowing them to use the Brace action."
+- name: Mobile
+  desc: "When the servant of Yelig-nar willingly moves on \ntheir turn, they can choose to pause moving and use another \naction before finishing their available movement. They can \nresume that movement as ▷ any time before the end of \ntheir turn."
+actions:
+- kind: One
+  name: 'Strike: Shardblade'
+  desc: "Attack +12, reach 5 ft., one target. \nGraze: 9 (2d8) spirit damage. Hit: 25 (2d8 + 16) spirit \ndamage, and the servant of Yelig-nar can spend 1 focus to \nknock the target Prone."
+- kind: Two
+  name: Unmade Division (Costs 1 Investiture)
+  desc: "Attack +8 vs. \nSpiritual, reach 5 ft., one target. Graze: 16 (3d10) energy \ndamage. Hit: 24 (3d10 + 8) energy damage, and the target \nbecomes Exhausted [−1]."
+- kind: One
+  name: Unmade Cohesion (Costs 1 Investiture)
+  desc: "The servant of \nYelig-nar chooses a Huge (15-foot) space within 30 feet of \nthem, turning all stone in it to liquid. Each enemy standing \non stone within that area sinks into the ground and becomes \nSlowed for as long as they’re in the liquid stone.\n At the start of each round, the servant of Yelig-nar can \nspend 1 Investiture to maintain this effect for another round. \nIf they don’t, the stone hardens and any characters in it \nare Immobilized. A trapped target or a character who can \nreach them can Use a Skill to make an DC 20 Athletics test, \nfreeing the trapped target on a success; otherwise, the target \nremains trapped until they’re dug out of the stone."
+- kind: One
+  name: Unmade Gravitation (Costs 1 Investiture)
+  desc: "The servant \nof Yelig-nar chooses one of the following effects:"
+opportunity: null
+complication: null

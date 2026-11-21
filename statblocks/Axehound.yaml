@@ -1,0 +1,59 @@
+name: Axehound
+tier: 1
+role: Minion
+size: Small
+kind: Animal
+attributes:
+  strength: '2'
+  speed: '2'
+  intellect: '0'
+  willpower: '0'
+  awareness: '3'
+  presence: '0'
+defenses:
+  physical: '14'
+  cognitive: '10'
+  spiritual: '13'
+health:
+  value: 12
+  min: 9
+  max: 15
+focus: 2
+investiture: 0
+deflect: null
+movement:
+  value: 40
+  extra: []
+  desc: null
+senses:
+  value: 40
+  desc: smell
+immunities: []
+physical_skills:
+- Agility: '4'
+- Athletics: '4'
+- Stealth: '3'
+cognitive_skills: []
+spiritual_skills:
+- Perception: '5'
+- Survival: '4'
+surge_skills: []
+languages:
+- none
+features:
+- name: Enhanced Senses
+  desc: "The axehound gains an advantage on \nnon-attack tests that rely on smell."
+- name: Minion
+  desc: "The axehound’s attacks can’t critically hit, and \nthey’re immediately defeated when they suffer an injury."
+actions:
+- kind: One
+  name: 'Strike: Bite'
+  desc: "Attack +4, reach 5 ft., one target. Graze: \n2 (1d4) keen damage. Hit: 6 (1d4 + 4) keen damage, and \nif  the target is Medium or smaller, the axehound can spend \n1 focus to knock the target Prone, then move up to 10 feet \nwhile dragging the target behind them."
+- kind: Free
+  name: Pack Instincts
+  desc: "While within 5 feet of an ally, the \naxehound can use the Gain Advantage action as ▷."
+- kind: Reaction
+  name: On the Hunt
+  desc: "After an enemy within 30 feet of the \naxehound falls Prone, the axehound moves up to 15 feet \ntoward them."
+opportunity: null
+complication: null

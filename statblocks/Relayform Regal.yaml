@@ -1,0 +1,56 @@
+name: Relayform Regal
+tier: 2
+role: Minion
+size: Medium
+kind: Humanoid
+attributes:
+  strength: '0'
+  speed: '5'
+  intellect: '1'
+  willpower: '1'
+  awareness: '3'
+  presence: '1'
+defenses:
+  physical: '15'
+  cognitive: '12'
+  spiritual: '14'
+health:
+  value: 24
+  min: 20
+  max: 28
+focus: 3
+investiture: 5
+deflect:
+  value: 1
+  desc: carapace
+movement:
+  value: 40
+  extra: []
+  desc: null
+senses:
+  value: 30
+  desc: sight
+immunities:
+- Exhausted
+- Slowed
+physical_skills:
+- Agility: '8'
+- Light Weaponry: '7'
+- Stealth: '6'
+- Thievery: '7'
+cognitive_skills: []
+spiritual_skills:
+- Perception: '5'
+- Survival: '5'
+surge_skills: []
+languages:
+- defined by culture
+features:
+- name: Minion
+  desc: "The relayform’s attacks can’t critically hit, and \nthey’re immediately defeated when they suffer an injury."
+actions:
+- kind: One
+  name: 'Strike: Knife'
+  desc: "Attack +7, reach 5 ft., one target. Graze: 2 \n(1d4) keen damage. Hit: 9 (1d4 + 7) keen damage."
+opportunity: null
+complication: null
