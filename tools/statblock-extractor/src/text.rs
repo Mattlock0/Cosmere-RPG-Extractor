@@ -131,7 +131,10 @@ fn beast_with_pretext(s: &str) -> IResult<Beast> {
     .parse_complete(s)?;
     let (s, immunities) = leading_ws(opt(named_value(
         "Immunities",
-        separated_list0(leading_ws(char(',')), leading_ws(into(alpha1))),
+        separated_list0(
+            leading_ws(char(',')),
+            leading_ws(into(recognize(separated_list1(space1, alpha1)))),
+        ),
     )))
     .map(|o| o.unwrap_or_else(Vec::new))
     .parse_complete(s)?;
@@ -401,35 +404,39 @@ fn action(s: &str) -> IResult<Action> {
         .min(s.find("\n\n").unwrap_or(usize::MAX))
         .min(s.len());
     let (s, name) = into(take(end_of_name).trim()).parse_complete(s)?;
-    let (mut s, mut description): (_, String) = into(preceded(
-        many0(tag(".").or(space1)),
-        take_until("\n\n").or(rest),
-    ))
-    .parse_complete(s)?;
+    let (description, _) = many0(tag(".").or(space1)).parse_complete(s)?;
+    let (mut tail, mut paragraph) = take_until("\n\n").or(rest).parse_complete(description)?;
 
-    let mut continue_par = false;
-    // special handling for bullet lists in actions e.g. in Larkin pages
-    continue_par |= description.contains("◆");
-    // special handling for page breaks mid action.
-    continue_par |= description.ends_with(" ");
-    // because of strange stuff between Expert & Socialite
-    continue_par &= find_head(s).is_err();
-    // ensure the next thing really is not an action
-    continue_par &= action_activation(s.trim_start()).is_err();
-    if continue_par {
-        let (ss, dd) = recognize(leading_ws(take_until("\n\n").or(rest))).parse_complete(s)?;
-        s = ss;
-        description += dd;
+    // Column breaks, lists of choices and indented follow-ups can all
+    // introduce blank lines within the same action.
+    loop {
+        let next = tail.trim_start();
+        if next.is_empty()
+            || action_activation(next).is_ok()
+            || next.starts_with("Chapter ")
+            || next.lines().next().is_some_and(|line| line.trim().eq_ignore_ascii_case(OPPORTUNITIES))
+            || !(paragraph.contains('◆')
+                || paragraph.ends_with(' ')
+                || paragraph.trim_end().ends_with(':')
+                || tail.starts_with("\n\n "))
+            || find_head(tail).is_ok()
+        {
+            break;
+        }
+        (tail, paragraph) = take_until("\n\n").or(rest).parse_complete(next)?;
     }
-    Ok((s, Action {
+    let description = &description[..description.len() - tail.len()];
+    Ok((tail, Action {
         activation,
         name,
         desc: description.trim().into(),
     }))
 }
 
+const OPPORTUNITIES: &str = "opportunities and complications";
+
 fn opportunities_and_complications(s: &str) -> IResult<(Option<String>, Option<String>)> {
-    let (s, header) = opt(tag("opportunities and complications")).parse_complete(s)?;
+    let (s, header) = opt(tag(OPPORTUNITIES)).parse_complete(s)?;
     if header.is_none() {
         return Ok((s, (None, None)));
     }
@@ -484,6 +491,22 @@ fn test_action() {
 }
 
 #[test]
+fn action_continuations_stop_at_sections() {
+    let (_, last) = action("▶ Wait. Pause. \n\n Chapter 8: Bestiary 123").unwrap();
+    assert_eq!(last.desc, "Pause.");
+    for (first, more) in [
+        ("Choose one:", "First. Move.\nSecond. Wait."),
+        ("Move until ", "the next turn.\n\n If blocked, wait."),
+    ] {
+        let text = format!("▶ Move. {first}\n\n{more}\n\n▷ Rest. Wait. \n\nopportunities and complications");
+        let (remaining, parsed) = action(&text).unwrap();
+        assert!(parsed.desc.ends_with(more));
+        let (remaining, _) = action(remaining.trim_start()).unwrap();
+        assert_eq!(remaining.trim(), "opportunities and complications");
+    }
+}
+
+#[test]
 fn test_parse() {
     let text = r#" Random Text
 Great Fighter
@@ -496,6 +519,7 @@ Health: 18 (19–36) Focus: 2 Investiture: 3
 
 Movement: 42 ft.
 Senses: 21 ft. (sight)
+Immunities: vital damage, Stunned
 Physical Skills: Walking +4, Heavy Stabbing +3, 
 Light Stabbing +4*
 Cognitive Skills: Standing +3, Remembering +2, Repairing +2
@@ -566,7 +590,10 @@ ASdhluadlbasd
                 value: 21,
                 desc: "sight",
             },
-            immunities: [],
+            immunities: [
+                "vital damage",
+                "Stunned",
+            ],
             physical_skills: [
                 Skill {
                     name: "Walking",
