@@ -26,8 +26,9 @@ rustc-ice-*.txt
 #  option (not recommended) you can uncomment the following to ignore the entire idea folder.
 #.idea/
 
-# Don't actually push up the statblocks
+# Don't push up any extracted/source content
 statblocks
+sourcebooks
 
 ### JetBrains ignores ###
 

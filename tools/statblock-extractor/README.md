@@ -1,6 +1,6 @@
 # statblock-extractor
 
-Extract adversaries and beasts from Cosmere RPG PDFs as YAML or Obsidian Markdown.
+Extract adversaries and beasts from Plotweaver PDFs as YAML or Obsidian Markdown.
 
 For Obsidian, import the [Plotweaver Adversary layout](../statblock-layouts/Plotweaver-Adversary.json) in the Fantasy Statblocks plugin settings and choose the Obsidian Frontmatter export format.
 

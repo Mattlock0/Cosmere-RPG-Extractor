@@ -383,17 +383,17 @@ fn test_feature() {
     });
 }
 
-fn action_kind(s: &str) -> IResult<ActionKind> {
+fn action_activation(s: &str) -> IResult<Activation> {
     alpha1
-        .or(recognize(many1_count(one_of("▷▶↩"))))
-        .map_res(ActionKind::from_str)
+        .or(recognize(many1_count(one_of("▷▶↩⮌∞★"))))
+        .map_res(Activation::from_str)
         .parse_complete(s)
 }
 
 fn action(s: &str) -> IResult<Action> {
     // next action should be separated by a double linebreak, if this yields
     // errors, find a better heuristic.
-    let (s, kind) = action_kind(s)?;
+    let (s, activation) = action_activation(s)?;
     let (s, _) = space0(s)?;
     let end_of_name = s
         .find('.')
@@ -415,14 +415,14 @@ fn action(s: &str) -> IResult<Action> {
     // because of strange stuff between Expert & Socialite
     continue_par &= find_head(s).is_err();
     // ensure the next thing really is not an action
-    continue_par &= action_kind(s.trim_start()).is_err();
+    continue_par &= action_activation(s.trim_start()).is_err();
     if continue_par {
         let (ss, dd) = recognize(leading_ws(take_until("\n\n").or(rest))).parse_complete(s)?;
         s = ss;
         description += dd;
     }
     Ok((s, Action {
-        kind,
+        activation,
         name,
         desc: description.trim().into(),
     }))
@@ -449,13 +449,37 @@ fn opportunities_and_complications(s: &str) -> IResult<(Option<String>, Option<S
 }
 
 #[test]
+fn named_and_symbol_activations() {
+    for (label, symbol, expected) in [
+        ("one", "▶", Activation::One),
+        ("two", "▶▶", Activation::Two),
+        ("three", "▶▶▶", Activation::Three),
+        ("four", "▶▶▶▶", Activation::Four),
+        ("five", "▶▶▶▶▶", Activation::Five),
+        ("free", "▷", Activation::Free),
+        ("reaction", "⮌", Activation::Reaction),
+        ("passive", "∞", Activation::Passive),
+        ("special", "★", Activation::Special),
+    ] {
+        assert_eq!(expected.to_string(), symbol);
+        for prefix in [label, symbol] {
+            let (_, parsed) = action(&format!("{prefix} Example. Description.")).unwrap();
+            assert_eq!(parsed.activation, expected);
+            assert_eq!(parsed.name, "Example");
+            assert!(yaml_serde::to_string(&parsed).unwrap().starts_with(&format!("activation: {expected:?}")));
+        }
+    }
+    assert_eq!(action_activation("↩").unwrap().1, Activation::Reaction);
+}
+
+#[test]
 fn test_action() {
     let (rest, feature) = action("▶▶ Hello. Test.\n\n").unwrap();
     assert_eq!(rest, "\n\n");
     assert_eq!(feature, Action {
         name: "Hello".to_string(),
         desc: "Test.".to_string(),
-        kind: ActionKind::Two
+        activation: Activation::Two
     });
 }
 
@@ -599,7 +623,7 @@ ASdhluadlbasd
             ],
             actions: [
                 Action {
-                    kind: One,
+                    activation: One,
                     name: "Strike: Racket",
                     desc: "Attack +4, reach 5 ft., one target.\nGraze: 3 (1d6) blunt damage. Hit: 7 (1d6 + 4) blunt damage.",
                 },

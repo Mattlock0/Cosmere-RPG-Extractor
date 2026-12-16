@@ -306,33 +306,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "statblock-extractor"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "clap",
- "console_error_panic_hook",
- "derive_more",
- "euclid",
- "gloo",
- "hayro-syntax",
- "indexmap",
- "insta",
- "itertools",
- "lazy_static",
- "nom",
- "nom-language",
- "pdf-extract",
- "rayon",
- "serde",
- "wasm-bindgen",
- "wasm-bindgen-futures",
- "web-sys",
- "yaml_serde",
- "zip",
-]
-
-[[package]]
 name = "fastrand"
 version = "2.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1173,6 +1146,33 @@ name = "smallvec"
 version = "1.15.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "67b1b7a3b5fe4f1376887184045fcf45c69e92af734b7aaddc05fb777b6fbd03"
+
+[[package]]
+name = "statblock-extractor"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "clap",
+ "console_error_panic_hook",
+ "derive_more",
+ "euclid",
+ "gloo",
+ "hayro-syntax",
+ "indexmap",
+ "insta",
+ "itertools",
+ "lazy_static",
+ "nom",
+ "nom-language",
+ "pdf-extract",
+ "rayon",
+ "serde",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+ "yaml_serde",
+ "zip",
+]
 
 [[package]]
 name = "strsim"

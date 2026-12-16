@@ -78,20 +78,28 @@ pub struct Feature {
 }
 
 #[derive(Display, PartialEq, Eq, Hash, Clone, Copy, Debug, Serialize)]
-pub enum ActionKind {
+pub enum Activation {
     #[display("▶")]
     One,
     #[display("▶▶")]
     Two,
     #[display("▶▶▶")]
     Three,
+    #[display("▶▶▶▶")]
+    Four,
+    #[display("▶▶▶▶▶")]
+    Five,
     #[display("▷")]
     Free,
-    #[display("↩")]
+    #[display("⮌")]
     Reaction,
+    #[display("∞")]
+    Passive,
+    #[display("★")]
+    Special,
 }
 
-impl FromStr for ActionKind {
+impl FromStr for Activation {
     type Err = derive_more::FromStrError;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
@@ -104,9 +112,13 @@ impl FromStr for ActionKind {
                 "one" | "▶" => Self::One,
                 "two" | "▶▶" => Self::Two,
                 "three" | "▶▶▶" => Self::Three,
+                "four" | "▶▶▶▶" => Self::Four,
+                "five" | "▶▶▶▶▶" => Self::Five,
                 "free" | "▷" => Self::Free,
-                "reaction" | "↩" => Self::Reaction,
-                _ => return Err(derive_more::FromStrError::new("ActionKind")),
+                "reaction" | "↩" | "⮌" => Self::Reaction,
+                "passive" | "∞" => Self::Passive,
+                "special" | "★" => Self::Special,
+                _ => return Err(derive_more::FromStrError::new("Activation")),
             },
         )
     }
@@ -114,7 +126,7 @@ impl FromStr for ActionKind {
 
 #[derive(PartialEq, Eq, Hash, Clone, Debug, Serialize)]
 pub struct Action {
-    pub kind: ActionKind,
+    pub activation: Activation,
     pub name: String,
     pub desc: String,
 }
@@ -148,9 +160,6 @@ pub struct Beast {
 
 impl Beast {
     pub fn update_for_obsidian(mut self) -> Self {
-        for action in &mut self.actions {
-            action.name.insert_str(0, &format!("{} ", action.kind));
-        }
         for text in self
             .actions
             .iter_mut()
