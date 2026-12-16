@@ -29,12 +29,41 @@ impl Beast {
         yaml_serde::to_string(self).unwrap()
     }
 
-    pub fn into_obsidian_frontmatter(self) -> String {
-        format!(
-            "---\nstatblock: true\nlayout: Plotweaver Adversary\n{}\n---\n",
-            self.update_for_obsidian().to_yaml()
-        )
+    fn into_obsidian_yaml(self) -> String {
+        format!("layout: Plotweaver Adversary\n{}", self.update_for_obsidian().to_yaml())
     }
+
+    pub fn into_obsidian_frontmatter(self) -> String {
+        format!("---\nstatblock: true\n{}\n---\n", self.into_obsidian_yaml())
+    }
+
+    pub fn into_obsidian_inline(self) -> String {
+        // The YAML serializer already ends the last field with a newline.
+        format!("---\nstatblock: inline\n---\n```statblock\n{}```\n", self.into_obsidian_yaml())
+    }
+}
+
+#[test]
+fn inline_statblock_wraps_the_obsidian_fields() {
+    let mut entries = parse_page("Scout
+Tier 1 Rival – Medium Humanoid
+ Physical Cognitive Spiritual
+ str def spd int def wil awa def pre
+ 1 14 3 0 11 1 3 16 3
+
+Health: 18 (14–22) Focus: 2 Investiture: 0
+Movement: 30 ft.
+Senses: 20 ft. (sight)
+
+actions
+
+▶ Watch. Look \nclosely.");
+    let scout = entries.pop().unwrap();
+    let inline = scout.into_obsidian_inline();
+    assert!(inline.starts_with(
+        "---\nstatblock: inline\n---\n```statblock\nlayout: Plotweaver Adversary\nname: Scout\n"
+    ));
+    assert!(inline.ends_with("  desc: Look closely.\nopportunity: null\ncomplication: null\n```\n"));
 }
 
 /// Contains the offending portion of the string that was expected to be a u32

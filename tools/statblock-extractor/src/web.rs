@@ -93,6 +93,10 @@ async fn convert_pdf() {
                                 format!("{}.md", beast.name),
                                 beast.into_obsidian_frontmatter(),
                             ),
+                            "obsidian-inline" => (
+                                format!("{}.md", beast.name),
+                                beast.into_obsidian_inline(),
+                            ),
                             _ => unreachable!(),
                         },
                     ))

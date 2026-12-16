@@ -82,11 +82,19 @@ fn named_value<'a, O>(name: &'static str, parser: impl Parser<'a, O>) -> impl Pa
     .context(name)
 }
 
-fn named_list<'a, O>(name: &'a str, parser: impl Parser<'a, O>) -> impl Parser<'a, Vec<O>> {
-    preceded(
-        (tag(name), leading_ws(char(':'))),
-        leading_ws(separated_list0(leading_ws(char(',')), leading_ws(parser))),
-    )
+fn languages(s: &str) -> IResult<Vec<String>> {
+    let (s, text) = recognize(many1(leading_ws(verify(
+        nom::bytes::complete::take_while1(|c: char| !c.is_whitespace()),
+        |word: &str| !matches!(word, "features" | "actions" | "traits"),
+    ))))
+    .parse_complete(s)?;
+    // Commas in a sentence about comprehension aren't language separators.
+    let items = if text.starts_with(char::is_uppercase) {
+        text.split(',').map(|item| item.trim().to_owned()).collect()
+    } else {
+        vec![text.to_owned()]
+    };
+    Ok((s, items))
 }
 
 fn parenthesized<'a, T>(value: impl Parser<'a, T>) -> impl Parser<'a, T> {
@@ -108,6 +116,17 @@ fn named_value_with_paren<'a, T, P: Into<String>>(
     })
 }
 
+fn immunities(s: &str) -> IResult<Vec<String>> {
+    named_value(
+        "Immunities",
+        separated_list0(
+            leading_ws(char(',')),
+            leading_ws(into(recognize(separated_list1(space1, alpha1)))),
+        ),
+    )
+    .parse_complete(s)
+}
+
 fn beast_with_pretext(s: &str) -> IResult<Beast> {
     let (s, (name, tier, role, size, kind)) = find_head(s)?;
     let (s, (attributes, defenses)) = attributes(s)?;
@@ -123,40 +142,41 @@ fn beast_with_pretext(s: &str) -> IResult<Beast> {
     )))
     .parse_complete(s)?;
     let (s, movement) = leading_ws(named_value("Movement", movement)).parse_complete(s)?;
-    let (s, senses) = leading_ws(named_value_with_paren(
+    // Immunities can appear on either side of Senses.
+    let (s, before) = opt(leading_ws(immunities)).parse_complete(s)?;
+    let (s, mut senses) = leading_ws(named_value_with_paren(
         "Senses",
         number_in_feet,
         take_until(")").trim(),
     ))
     .parse_complete(s)?;
-    let (s, immunities) = leading_ws(opt(named_value(
-        "Immunities",
-        separated_list0(
-            leading_ws(char(',')),
-            leading_ws(into(recognize(separated_list1(space1, alpha1)))),
-        ),
-    )))
-    .map(|o| o.unwrap_or_else(Vec::new))
-    .parse_complete(s)?;
+    let (s, extra) = opt(preceded(char(';'), not_line_ending)).parse_complete(s)?;
+    if let Some(extra) = extra {
+        senses.desc.push_str("; ");
+        senses.desc.push_str(extra.trim());
+    }
+    let (s, after) = opt(leading_ws(immunities)).parse_complete(s)?;
+    let immunities = before.or(after).unwrap_or_default();
     let skills = |name| {
         leading_ws(opt(named_value(
             name,
-            separated_list0(leading_ws(char(',')), leading_ws(skill)),
+            terminated(
+                separated_list0(leading_ws(char(',')), leading_ws(skill)),
+                opt(char(',')),
+            ),
         )))
         .map(|o| o.unwrap_or_else(Vec::new))
     };
     let (s, physical_skills) = skills("Physical Skills").parse_complete(s)?;
     let (s, cognitive_skills) = skills("Cognitive Skills").parse_complete(s)?;
     let (s, spiritual_skills) = skills("Spiritual Skills").parse_complete(s)?;
-    let (s, surge_skills) = skills("Surge Skills").parse_complete(s)?;
-    let (s, languages) = opt(leading_ws(named_list(
-        "Languages",
-        into(recognize(many1(leading_ws(verify(
-            take_while(|c: char| !c.is_whitespace()),
-            |s: &str| s != "features" && s != "actions" && s != "traits",
-        ))))),
-    )))
-    .parse_complete(s)?;
+    let surge_label = if s.trim_start().starts_with("Surges:") {
+        "Surges"
+    } else {
+        "Surge Skills"
+    };
+    let (s, surge_skills) = skills(surge_label).parse_complete(s)?;
+    let (s, languages) = opt(leading_ws(named_value("Languages", languages))).parse_complete(s)?;
 
     let (s, features) = leading_ws(opt(preceded(
         // Not clear if there is a difference, probably the same thing
@@ -169,6 +189,7 @@ fn beast_with_pretext(s: &str) -> IResult<Beast> {
 
     let (s, actions) =
         leading_ws(opt(preceded(tag("actions"), many0(leading_ws(action))))).parse_complete(s)?;
+    let (s, action_sections) = many0(leading_ws(action_section)).parse_complete(s)?;
 
     let (s, (opportunity, complication)) =
         leading_ws(cut(opportunities_and_complications)).parse_complete(s)?;
@@ -195,6 +216,7 @@ fn beast_with_pretext(s: &str) -> IResult<Beast> {
         languages,
         features: features.unwrap_or_default(),
         actions: actions.unwrap_or_default(),
+        action_sections,
         opportunity,
         complication,
     }))
@@ -304,7 +326,7 @@ fn attributes(s: &str) -> IResult<(Attributes, Defenses)> {
 /// Swordmaster Ardent
 /// Tier 1 Rival – Medium Humanoid
 /// ```
-fn find_head(s: &str) -> IResult<(String, u64, Role, Option<Size>, String)> {
+fn find_head(s: &str) -> IResult<(String, u64, Role, Option<String>, String)> {
     let (s, (_ignored_pretext, (title, _newline, tier, _space, role))) = many_till(
         anychar.map(|_| ()),
         (into(title.trim()), multispace1, tier, space1, role),
@@ -315,8 +337,10 @@ fn find_head(s: &str) -> IResult<(String, u64, Role, Option<Size>, String)> {
         .context("dash before size")
         .parse_complete(s)?;
     let (s, size_kind) = opt((
-        alpha1.map_res(Size::from_str).context("size"),
-        leading_ws(alpha1.conv()).context("kind"),
+        recognize(separated_list1(tag(" or "), alpha1.map_res(Size::from_str)))
+            .conv()
+            .context("size"),
+        preceded(space1, not_line_ending.trim().conv()).context("kind"),
     ))
     .parse_complete(s)?;
     if let Some((size, kind)) = size_kind {
@@ -363,13 +387,11 @@ fn skill(s: &str) -> IResult<Skill> {
 }
 
 fn feature(s: &str) -> IResult<Feature> {
-    // next feature should be separated by a double linebreak, if this yields
-    // errors, find a better heuristic.
-    let end_of_name = s
-        .find('.')
-        .unwrap_or(usize::MAX)
-        .min(s.find("\n\n").unwrap_or(usize::MAX))
-        .min(s.len());
+    let paragraph = s.split_once("\n\n").map_or(s, |(first, _)| first);
+    // Keep expressive punctuation in the title, but strip the usual separator.
+    let end_of_name = paragraph.find(['.', '!', '?']).map_or(paragraph.len(), |i| {
+        if paragraph.as_bytes()[i] == b'.' { i } else { i + 1 }
+    });
     let (s, name) = into(take(end_of_name).trim()).parse_complete(s)?;
     let (s, desc) = into(preceded(many0(tag(".").or(space1)), take_until("\n\n").or(rest)).trim())
         .parse_complete(s)?;
@@ -393,7 +415,33 @@ fn action_activation(s: &str) -> IResult<Activation> {
         .parse_complete(s)
 }
 
+fn action_heading(s: &str) -> IResult<&str> {
+    verify(take_until("\n\n"), |title: &str| {
+        !title.contains('\n') && title.trim().to_ascii_lowercase().ends_with(" actions")
+    })
+    .parse_complete(s)
+}
+
+fn action_section(s: &str) -> IResult<ActionSection> {
+    let (s, title) = action_heading(s)?;
+    let s = s.trim_start();
+    let (s, desc) = if action_activation(s).is_ok() {
+        (s, None)
+    } else {
+        let (s, intro) = take_until("\n\n").parse_complete(s)?;
+        (s, Some(intro.trim().to_owned()))
+    };
+    let (s, actions) = many1(leading_ws(action)).parse_complete(s)?;
+    Ok((s, ActionSection {
+        title: title.trim().to_owned(),
+        desc,
+        actions,
+    }))
+}
+
 fn action(s: &str) -> IResult<Action> {
+    // A heading such as "special actions" starts with a valid activation.
+    let (s, _) = not(action_heading).parse_complete(s)?;
     // next action should be separated by a double linebreak, if this yields
     // errors, find a better heuristic.
     let (s, activation) = action_activation(s)?;
@@ -413,6 +461,8 @@ fn action(s: &str) -> IResult<Action> {
         let next = tail.trim_start();
         if next.is_empty()
             || action_activation(next).is_ok()
+            || action_heading(next).is_ok()
+            || next.starts_with("Appendix ")
             || next.starts_with("Chapter ")
             || next.lines().next().is_some_and(|line| line.trim().eq_ignore_ascii_case(OPPORTUNITIES))
             || !(paragraph.contains('◆')
@@ -441,14 +491,17 @@ fn opportunities_and_complications(s: &str) -> IResult<(Option<String>, Option<S
         return Ok((s, (None, None)));
     }
 
-    let (s, _ignored_flavor_text) = take_until("\nOpportunity.").or(take_until("\nOpportunity")).parse_complete(s)?;
+    let (s, _) = take_until("\nOpportunity.")
+        .or(take_until("\nOpportunity ."))
+        .or(take_until("\nOpportunity"))
+        .parse_complete(s)?;
     let (s, opportunity) = leading_ws(preceded(
-        (tag("Opportunity"), opt(char('.'))),
+        (tag("Opportunity"), space0, opt(char('.'))),
         leading_ws(into(take_until("\nComplication").trim())),
     ))
     .parse_complete(s)?;
     let (s, complication) = leading_ws(preceded(
-        (tag("Complication"), opt(char('.'))),
+        (tag("Complication"), space0, opt(char('.'))),
         leading_ws(into(take_until("\n\n").trim())),
     ))
     .parse_complete(s)?;
@@ -507,6 +560,102 @@ fn action_continuations_stop_at_sections() {
 }
 
 #[test]
+fn conditional_actions_between_regular_actions_and_outcomes() {
+    let parsed = parse_page("Scout
+Tier 1 Rival – Medium Humanoid
+ Physical Cognitive Spiritual
+ str def spd int def wil awa def pre
+ 1 14 3 0 11 1 3 16 3
+
+Health: 18 (19–36) Focus: 2 Investiture: 3
+
+Movement: 30 ft.
+Senses: 20 ft. (sight)
+Spiritual Skills: Seeing +5,
+Surges: Light +4 (1 rank)
+Languages: Alethi
+
+actions
+
+▶ Watch . Look around.
+
+third ideal actions
+
+After an oath, gain these actions:
+
+▶ Signal . Call out.
+
+▷ Hide . Take cover.
+
+special actions
+
+↩ Return . Come back.
+
+opportunities and complications
+
+An enemy gains an
+Opportunity or Complication here:
+
+Opportunity . Gain focus.
+Complication . Lose focus.
+
+Scout Tactics");
+    let scout = &parsed[0];
+    assert_eq!(scout.surge_skills.len(), 1);
+    assert_eq!(scout.actions.len(), 1);
+    assert_eq!(scout.action_sections.len(), 2);
+    assert_eq!(scout.action_sections[0].title, "third ideal actions");
+    assert_eq!(scout.action_sections[0].desc.as_deref(), Some("After an oath, gain these actions:"));
+    assert_eq!(scout.action_sections[0].actions.len(), 2);
+    assert_eq!(scout.action_sections[1].desc, None);
+    assert_eq!(scout.action_sections[1].actions[0].activation, Activation::Reaction);
+    assert_eq!(scout.opportunity.as_deref(), Some("Gain focus."));
+    assert_eq!(scout.complication.as_deref(), Some("Lose focus."));
+}
+
+#[test]
+fn language_descriptions_keep_their_commas() {
+    let sentence = "understands speech, but cannot speak";
+    assert_eq!(languages(sentence).unwrap().1, [sentence]);
+}
+
+#[test]
+fn variant_stat_lines_do_not_hide_later_sections() {
+    let text = "Lookout
+Tier 1 Rival – Large or Huge Animal
+ Physical Cognitive Spiritual
+ str def spd int def wil awa def pre
+ 1 14 3 0 11 1 3 16 3
+
+Health: 18 (14–22) Focus: 2 Investiture: 0
+Movement: 30 ft.
+Immunities: Stunned, Prone
+Senses: 10 ft. (sight); 40 ft. in darkness
+Physical Skills: Running +4
+Languages: Alethi, Iriali
+
+features
+
+Look Out! Warn nearby allies.
+
+actions
+
+▶ Run. Move away.";
+    let parsed = parse_page(text);
+    assert_eq!(parsed.len(), 1);
+    let adversary = &parsed[0];
+    assert_eq!(adversary.kind, "Animal");
+    assert_eq!(adversary.size.as_deref(), Some("Large or Huge"));
+    assert_eq!(adversary.immunities, ["Stunned", "Prone"]);
+    assert_eq!(adversary.senses.desc, "sight; 40 ft. in darkness");
+    assert_eq!(adversary.physical_skills.len(), 1);
+    assert_eq!(adversary.languages.as_ref().unwrap(), &["Alethi", "Iriali"]);
+    assert_eq!(adversary.features[0].name, "Look Out!");
+    assert_eq!(adversary.features[0].desc, "Warn nearby allies.");
+    assert_eq!(adversary.actions.len(), 1);
+}
+
+#[test]
 fn test_parse() {
     let text = r#" Random Text
 Great Fighter
@@ -557,7 +706,7 @@ ASdhluadlbasd
             tier: 2,
             role: Rival,
             size: Some(
-                Medium,
+                "Medium",
             ),
             kind: "Humanoid",
             attributes: Attributes {
@@ -655,6 +804,7 @@ ASdhluadlbasd
                     desc: "Attack +4, reach 5 ft., one target.\nGraze: 3 (1d6) blunt damage. Hit: 7 (1d6 + 4) blunt damage.",
                 },
             ],
+            action_sections: [],
             opportunity: Some(
                 "An enemy can spend #OPPORTUNITY# to prevent the Great\nFighter from being a great fighter, \nuntil the end of the Great Fighter’s next turn.",
             ),

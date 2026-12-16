@@ -39,6 +39,7 @@ enum Format {
     Raw,
     Yaml,
     ObsidianFrontmatter,
+    ObsidianInline,
 }
 
 pub fn main() -> anyhow::Result<()> {
@@ -67,6 +68,10 @@ pub fn main() -> anyhow::Result<()> {
                     Format::ObsidianFrontmatter => fs::write(
                         out_dir.join(format!("{}.md", &beast.name)),
                         beast.into_obsidian_frontmatter(),
+                    )?,
+                    Format::ObsidianInline => fs::write(
+                        out_dir.join(format!("{}.md", &beast.name)),
+                        beast.into_obsidian_inline(),
                     )?,
                 }
             }

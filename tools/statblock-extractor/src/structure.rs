@@ -1,5 +1,4 @@
 use std::collections::HashMap;
-use std::mem;
 
 use derive_more::Display;
 use derive_more::with_trait::FromStr;
@@ -132,11 +131,19 @@ pub struct Action {
 }
 
 #[derive(PartialEq, Eq, Hash, Clone, Debug, Serialize)]
+pub struct ActionSection {
+    pub title: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub desc: Option<String>,
+    pub actions: Vec<Action>,
+}
+
+#[derive(PartialEq, Eq, Hash, Clone, Debug, Serialize)]
 pub struct Beast {
     pub name: String,
     pub tier: u64,
     pub role: Role,
-    pub size: Option<Size>,
+    pub size: Option<String>,
     pub kind: String,
     pub attributes: Attributes,
     pub defenses: Defenses,
@@ -154,8 +161,46 @@ pub struct Beast {
     pub languages: Option<Vec<String>>,
     pub features: Vec<Feature>,
     pub actions: Vec<Action>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub action_sections: Vec<ActionSection>,
     pub opportunity: Option<String>,
     pub complication: Option<String>,
+}
+
+fn unwrap_pdf_lines(input: &str) -> String {
+    let mut text = String::with_capacity(input.len());
+    for line in input.lines() {
+        if line.is_empty() {
+            // Column breaks can interrupt a sentence, including a damage roll.
+            if !text.ends_with(' ') {
+                text.push('\n');
+            }
+            continue;
+        }
+        if line.trim_start().starts_with('◆') && !text.ends_with('\n') {
+            text.push('\n');
+        }
+        if let Some(stem) = text.strip_suffix('-').and_then(|s| s.split_whitespace().next_back()) {
+            // Keep compound prefixes, numeric ranges and proper names.
+            if stem.chars().all(char::is_alphabetic)
+                && !matches!(stem, "non" | "half" | "self" | "high" | "well")
+                && line.starts_with(char::is_lowercase)
+            {
+                text.pop();
+            }
+        }
+        text.push_str(line);
+    }
+    text
+}
+
+#[test]
+fn unwraps_column_breaks_and_discretionary_hyphens() {
+    assert_eq!(
+        unwrap_pdf_lines("A prac-\nticed non-\nattack test for him-\nself. Roll 2d10 \n\nvital."),
+        "A practiced non-attack test for himself. Roll 2d10 vital."
+    );
+    assert_eq!(unwrap_pdf_lines("Options:\n\nFirst."), "Options:\nFirst.");
 }
 
 impl Beast {
@@ -163,20 +208,18 @@ impl Beast {
         for text in self
             .actions
             .iter_mut()
+            .chain(self.action_sections.iter_mut().flat_map(|section| &mut section.actions))
             .map(|a| &mut a.desc)
             .chain(self.features.iter_mut().map(|f| &mut f.desc))
             .chain(self.languages.iter_mut().flatten())
             .chain(&mut self.opportunity)
             .chain(&mut self.complication)
         {
-            let lines = mem::take(text);
-            let mut lines = lines.lines();
-            *text = lines.next().unwrap_or_default().into();
-            for line in lines {
-                if line.is_empty() || line.trim_start().starts_with("◆") {
-                    text.push('\n');
-                }
-                *text += line;
+            *text = unwrap_pdf_lines(text);
+        }
+        for section in &mut self.action_sections {
+            if let Some(desc) = &mut section.desc {
+                *desc = desc.split_whitespace().collect::<Vec<_>>().join(" ");
             }
         }
         self

@@ -2,7 +2,7 @@
 
 Extract adversaries and beasts from Plotweaver PDFs as YAML or Obsidian Markdown.
 
-For Obsidian, import the [Plotweaver Adversary layout](../statblock-layouts/Plotweaver-Adversary.json) in the Fantasy Statblocks plugin settings and choose the Obsidian Frontmatter export format.
+For Obsidian, import the [Plotweaver Adversary layout](../statblock-layouts/Plotweaver-Adversary.json) in the Fantasy Statblocks plugin settings. Choose Obsidian Frontmatter to store the fields in the note's properties or Obsidian Inline to render a fenced `statblock` block in the note body.
 
 ## Web
 
@@ -12,7 +12,7 @@ Run `trunk serve` from `tools/statblock-extractor` with Trunk and the Rust `wasm
 
 With Rust installed, run this command from `tools/statblock-extractor`.
 ```
-cargo run --bin=statblock-extractor -F bin-cli --release -- --pdf "/Path/of/the/Stormlight-Worldguide.pdf" --out-dir "output/folder" --pages stormlight-worldguide --format yaml # or obsidian-frontmatter
+cargo run --bin=statblock-extractor -F bin-cli --release -- --pdf "/Path/of/the/Stormlight-Worldguide.pdf" --out-dir "output/folder" --pages stormlight-worldguide --format yaml # or obsidian-frontmatter or obsidian-inline
 ```
 
 # Development Notes
