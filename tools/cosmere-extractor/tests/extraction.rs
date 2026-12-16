@@ -1,0 +1,177 @@
+use cosmere_extractor::modules::{Line, config::settings, layout::*};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+    process::Command,
+};
+fn run(args: &[&str], cwd: &Path) -> std::process::Output {
+    Command::new(env!("CARGO_BIN_EXE_cosmere-extractor"))
+        .args(args)
+        .current_dir(cwd)
+        .output()
+        .unwrap()
+}
+fn fixture() -> PathBuf {
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("target")
+        .join(format!("fixture-{}", std::process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    // Deliberately write the right column first. The image is a raw 120 x 120 red square.
+    let content = "BT /F 23 Tf 100 720 Td (The Crossing) Tj ET\nBT /F 18 Tf 320 610 Td (Arrive) Tj /F 10 Tf 0 -25 Td (See map 1 and map 1.) Tj ET\nBT /F 18 Tf 55 610 Td (Running This Chapter) Tj /F 10 Tf 0 -25 Td (Guidance.) Tj ET\nBT /F 12 Tf 320 500 Td (Map 1: Camp) Tj ET\nq 120 0 0 120 320 350 cm /Im Do Q";
+    let mut pdf = b"%PDF-1.4\n".to_vec();
+    let mut objects=vec!["<< /Type /Catalog /Pages 2 0 R >>".to_string(),"<< /Type /Pages /Count 1 /Kids [3 0 R] >>".into(),"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F 4 0 R >> /XObject << /Im 6 0 R >> >> /Contents 5 0 R >>".into(),"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>".into(),format!("<< /Length {} >>\nstream\n{content}\nendstream",content.len())].into_iter().map(String::into_bytes).collect::<Vec<_>>();
+    let mut img=b"<< /Type /XObject /Subtype /Image /Width 120 /Height 120 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Length 43200 >>\nstream\n".to_vec();
+    img.extend([255, 0, 0].repeat(14400));
+    img.extend(b"\nendstream");
+    objects.push(img);
+    let mut xref = "xref\n0 7\n0000000000 65535 f \n".to_string();
+    for (i, obj) in objects.iter().enumerate() {
+        xref += &format!("{:010} 00000 n \n", pdf.len());
+        pdf.extend(format!("{} 0 obj\n", i + 1).bytes());
+        pdf.extend(obj);
+        pdf.extend(b"\nendobj\n");
+    }
+    pdf.extend(
+        format!(
+            "{xref}trailer\n<< /Size 7 /Root 1 0 R >>\nstartxref\n{}\n%%EOF\n",
+            pdf.len()
+        )
+        .bytes(),
+    );
+    fs::write(dir.join("Demo.pdf"), pdf).unwrap();
+    dir
+}
+#[test]
+fn synthetic_pipeline() {
+    let dir = fixture();
+    let args = [
+        "module",
+        "--pdf",
+        "Demo.pdf",
+        "--report-dir",
+        "diagnostics",
+        "--strict",
+    ];
+    let r = run(&args, &dir);
+    assert!(r.status.success(), "{r:?}");
+    let path = dir.join("modules/Demo/01 - The Crossing/01 - Arrive.md");
+    let text = fs::read_to_string(&path).unwrap();
+    assert_eq!(
+        text.matches("![[Demo/Assets/Maps/Map 1 - Camp.png]]")
+            .count(),
+        1
+    );
+    assert_eq!(text.matches("|map 1]]").count(), 2);
+    assert!(!text.contains("Guidance."));
+    assert!(
+        fs::read_to_string(path.parent().unwrap().join("01 - The Crossing.md"))
+            .unwrap()
+            .contains("Guidance.")
+    );
+    let image = fs::read(dir.join("modules/Demo/Assets/Maps/Map 1 - Camp.png")).unwrap();
+    let mut decoder = png::Decoder::new(std::io::Cursor::new(image))
+        .read_info()
+        .unwrap();
+    let mut data = vec![0; 43200];
+    let info = decoder.next_frame(&mut data).unwrap();
+    assert_eq!((info.width, info.height), (120, 120));
+    assert_eq!(data, [255, 0, 0].repeat(14400));
+    fs::write(&path, "edit").unwrap();
+    fs::write(dir.join("modules/Demo/old.md"), "old").unwrap();
+    assert!(run(&args, &dir).status.success());
+    assert_eq!(fs::read_to_string(path).unwrap(), text);
+    assert!(dir.join("modules/Demo/old.md").exists());
+    assert!(dir.join("diagnostics/Demo.md").exists());
+    assert!(
+        run(
+            &[
+                "statblocks",
+                "--pdf",
+                "Demo.pdf",
+                "--pages",
+                "1",
+                "--format",
+                "raw"
+            ],
+            &dir
+        )
+        .status
+        .success()
+    );
+    assert!(
+        fs::read_to_string(dir.join("statblocks/1.txt"))
+            .unwrap()
+            .contains("Guidance.")
+    );
+}
+#[test]
+fn overrides() {
+    let file = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target/override.yaml");
+    fs::write(&file, "columns: 1\nsymbols:\n  U+E001: Special\n").unwrap();
+    let s = settings("stonewalkers", Some(&file)).unwrap();
+    assert_eq!(s.columns, 1);
+    assert_eq!(s.offset, 4);
+    let mut l = vec![Line {
+        x: 50.,
+        y: 100.,
+        size: 10.,
+        text: "\u{e001} #OPPORTUNITY# \u{e002}".into(),
+        ..Default::default()
+    }];
+    let mut warnings = vec![];
+    order(&mut l, 22, &s, 612., 792., &mut warnings);
+    assert_eq!(l[0].text, "Special [Opportunity] [Unknown Symbol U+E002]");
+    assert_eq!(warnings.len(), 1);
+}
+#[test]
+fn local_books() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap()
+        .parent()
+        .unwrap();
+    if std::env::var_os("COSMERE_TEST_BOOKS").is_none() {
+        return;
+    }
+    for book in ["Stonewalkers", "Stormlight Scenarios"] {
+        let pdf = format!("sourcebooks/{book}.pdf");
+        if !root.join(&pdf).is_file() {
+            continue;
+        }
+        let r = run(
+            &[
+                "module",
+                "--pdf",
+                &pdf,
+                "--out-dir",
+                "target/test-books",
+                "--report-dir",
+                "target/test-reports",
+            ],
+            root,
+        );
+        assert!(r.status.success(), "{r:?}");
+        if book == "Stonewalkers" {
+            let report =
+                fs::read_to_string(root.join("target/test-reports/Stonewalkers.md")).unwrap();
+            assert_eq!(report.matches("- chapter ").count(), 7);
+            assert_eq!(report.matches("- scene ").count(), 37);
+            let note=fs::read_to_string(root.join("target/test-books/Stonewalkers/01 - Honor Beyond the Storm/01 - Shelter From the Storm.md")).unwrap();
+            assert!(note.contains("> [!quote]"));
+            assert_eq!(
+                note.matches("![[Stonewalkers/Assets/Maps/Map 1.2").count(),
+                1
+            );
+            let img = fs::read(
+                root.join("target/test-books/Stonewalkers/Assets/Maps/Map 1.2 - The Caravan.png"),
+            )
+            .unwrap();
+            assert_eq!(img[16..24], [0, 0, 7, 128, 0, 0, 9, 178]);
+        } else {
+            assert!(
+                root.join("target/test-books/The Cost of Redemption/The Cost of Redemption.md")
+                    .is_file()
+            )
+        }
+    }
+}

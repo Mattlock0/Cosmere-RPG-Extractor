@@ -1,0 +1,9 @@
+columns: 2
+scene_size: 18
+start: 1
+obsidian:
+  embed_statblocks: true
+  scene_contents_threshold: 3
+symbols:
+  '#OPPORTUNITY#': '[Opportunity]'
+  '#COMPLICATION#': '[Complication]'

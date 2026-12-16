@@ -18,6 +18,8 @@ use insta::{assert_snapshot, assert_yaml_snapshot};
 use rayon::iter::ParallelIterator;
 
 use crate::*;
+use rayon::iter::ParallelBridge;
+use std::fs;
 
 #[test]
 fn stormlight_world_guide() {

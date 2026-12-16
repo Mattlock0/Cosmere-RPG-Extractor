@@ -1,0 +1,23 @@
+extends: cosmere
+title: Stormlight Scenarios
+expected_pages: 27
+start: 4
+end: 26
+collection: true
+corrections:
+  9:
+    'Su nmlst Httco': Scenario Hooks
+    'G vvsn3 Svmlv h': Getting Started
+    'oemgg H lhmwsmn vtin so oumnhmgsw h': small Herdazian town is scandalized
+    'inpltration': infiltration
+    'R T': Roleplaying Tashgarn
+images:
+  9: 'portrait:Tashgarn'
+  13: 'portrait:Temple'
+image_index:
+  9: 4
+
+
+
+
+

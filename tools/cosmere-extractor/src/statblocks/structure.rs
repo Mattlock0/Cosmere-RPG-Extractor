@@ -64,9 +64,9 @@ pub struct Skill {
     pub value: String,
 }
 
-impl Into<HashMap<String, String>> for Skill {
-    fn into(self) -> HashMap<String, String> {
-        HashMap::from([(self.name, self.value)])
+impl From<Skill> for HashMap<String, String> {
+    fn from(val: Skill) -> Self {
+        HashMap::from([(val.name, val.value)])
     }
 }
 
@@ -180,7 +180,10 @@ fn unwrap_pdf_lines(input: &str) -> String {
         if line.trim_start().starts_with('◆') && !text.ends_with('\n') {
             text.push('\n');
         }
-        if let Some(stem) = text.strip_suffix('-').and_then(|s| s.split_whitespace().next_back()) {
+        if let Some(stem) = text
+            .strip_suffix('-')
+            .and_then(|s| s.split_whitespace().next_back())
+        {
             // Keep compound prefixes, numeric ranges and proper names.
             if stem.chars().all(char::is_alphabetic)
                 && !matches!(stem, "non" | "half" | "self" | "high" | "well")
@@ -208,7 +211,11 @@ impl Beast {
         for text in self
             .actions
             .iter_mut()
-            .chain(self.action_sections.iter_mut().flat_map(|section| &mut section.actions))
+            .chain(
+                self.action_sections
+                    .iter_mut()
+                    .flat_map(|section| &mut section.actions),
+            )
             .map(|a| &mut a.desc)
             .chain(self.features.iter_mut().map(|f| &mut f.desc))
             .chain(self.languages.iter_mut().flatten())

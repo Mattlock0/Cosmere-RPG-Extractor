@@ -1,12 +1,18 @@
-mod pdf;
+pub mod shared;
+use shared::pdf;
+pub mod modules;
+#[cfg(all(test, copyrighted))]
+mod test_copyrighted;
 
 use derive_more::{Display, Error};
 pub use pdf::extract_pages;
 #[cfg(feature = "rayon")]
 pub use pdf::extract_pages_rayon;
 
+#[path = "statblocks/structure.rs"]
 pub mod structure;
 
+#[path = "statblocks/text.rs"]
 mod text;
 pub use text::parse_page;
 
@@ -30,7 +36,10 @@ impl Beast {
     }
 
     fn into_obsidian_yaml(self) -> String {
-        format!("layout: Plotweaver Adversary\n{}", self.update_for_obsidian().to_yaml())
+        format!(
+            "layout: Plotweaver Adversary\n{}",
+            self.update_for_obsidian().to_yaml()
+        )
     }
 
     pub fn into_obsidian_frontmatter(self) -> String {
@@ -39,13 +48,17 @@ impl Beast {
 
     pub fn into_obsidian_inline(self) -> String {
         // The YAML serializer already ends the last field with a newline.
-        format!("---\nstatblock: inline\n---\n```statblock\n{}```\n", self.into_obsidian_yaml())
+        format!(
+            "---\nstatblock: inline\n---\n```statblock\n{}```\n",
+            self.into_obsidian_yaml()
+        )
     }
 }
 
 #[test]
 fn inline_statblock_wraps_the_obsidian_fields() {
-    let mut entries = parse_page("Scout
+    let mut entries = parse_page(
+        "Scout
 Tier 1 Rival – Medium Humanoid
  Physical Cognitive Spiritual
  str def spd int def wil awa def pre
@@ -57,13 +70,23 @@ Senses: 20 ft. (sight)
 
 actions
 
-▶ Watch. Look \nclosely.");
+▶ Watch. Look \nclosely.",
+    );
     let scout = entries.pop().unwrap();
+    assert!(scout.to_yaml().contains("name: Scout"));
+    assert!(
+        scout
+            .clone()
+            .into_obsidian_frontmatter()
+            .starts_with("---\nstatblock: true\nlayout: Plotweaver Adversary\n")
+    );
     let inline = scout.into_obsidian_inline();
     assert!(inline.starts_with(
         "---\nstatblock: inline\n---\n```statblock\nlayout: Plotweaver Adversary\nname: Scout\n"
     ));
-    assert!(inline.ends_with("  desc: Look closely.\nopportunity: null\ncomplication: null\n```\n"));
+    assert!(
+        inline.ends_with("  desc: Look closely.\nopportunity: null\ncomplication: null\n```\n")
+    );
 }
 
 /// Contains the offending portion of the string that was expected to be a u32
@@ -90,3 +113,15 @@ pub fn parse_pages(s: &str) -> Result<impl Iterator<Item = u32>, ParsePageError>
         .into_iter()
         .flatten())
 }
+
+#[test]
+fn preset_ranges() {
+    for (name, start, end) in [
+        ("stonewalkers", 136, 170),
+        ("stormlight-worldguide", 191, 269),
+    ] {
+        assert!(parse_pages(name).unwrap().eq(start..=end));
+    }
+    assert!(parse_pages("1-3,5").unwrap().eq([1, 2, 3, 5]));
+}
+pub mod statblocks;

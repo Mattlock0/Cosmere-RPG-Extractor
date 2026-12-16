@@ -165,7 +165,7 @@ fn beast_with_pretext(s: &str) -> IResult<Beast> {
                 opt(char(',')),
             ),
         )))
-        .map(|o| o.unwrap_or_else(Vec::new))
+        .map(|o| o.unwrap_or_default())
     };
     let (s, physical_skills) = skills("Physical Skills").parse_complete(s)?;
     let (s, cognitive_skills) = skills("Cognitive Skills").parse_complete(s)?;
@@ -194,32 +194,35 @@ fn beast_with_pretext(s: &str) -> IResult<Beast> {
     let (s, (opportunity, complication)) =
         leading_ws(cut(opportunities_and_complications)).parse_complete(s)?;
 
-    Ok((s, Beast {
-        name,
-        tier,
-        role,
-        size,
-        kind,
-        attributes,
-        defenses,
-        health,
-        focus,
-        investiture,
-        deflect,
-        movement,
-        senses,
-        immunities,
-        physical_skills,
-        cognitive_skills,
-        spiritual_skills,
-        surge_skills,
-        languages,
-        features: features.unwrap_or_default(),
-        actions: actions.unwrap_or_default(),
-        action_sections,
-        opportunity,
-        complication,
-    }))
+    Ok((
+        s,
+        Beast {
+            name,
+            tier,
+            role,
+            size,
+            kind,
+            attributes,
+            defenses,
+            health,
+            focus,
+            investiture,
+            deflect,
+            movement,
+            senses,
+            immunities,
+            physical_skills,
+            cognitive_skills,
+            spiritual_skills,
+            surge_skills,
+            languages,
+            features: features.unwrap_or_default(),
+            actions: actions.unwrap_or_default(),
+            action_sections,
+            opportunity,
+            complication,
+        },
+    ))
 }
 
 /// ```text
@@ -389,9 +392,15 @@ fn skill(s: &str) -> IResult<Skill> {
 fn feature(s: &str) -> IResult<Feature> {
     let paragraph = s.split_once("\n\n").map_or(s, |(first, _)| first);
     // Keep expressive punctuation in the title, but strip the usual separator.
-    let end_of_name = paragraph.find(['.', '!', '?']).map_or(paragraph.len(), |i| {
-        if paragraph.as_bytes()[i] == b'.' { i } else { i + 1 }
-    });
+    let end_of_name = paragraph
+        .find(['.', '!', '?'])
+        .map_or(paragraph.len(), |i| {
+            if paragraph.as_bytes()[i] == b'.' {
+                i
+            } else {
+                i + 1
+            }
+        });
     let (s, name) = into(take(end_of_name).trim()).parse_complete(s)?;
     let (s, desc) = into(preceded(many0(tag(".").or(space1)), take_until("\n\n").or(rest)).trim())
         .parse_complete(s)?;
@@ -402,10 +411,13 @@ fn feature(s: &str) -> IResult<Feature> {
 fn test_feature() {
     let (rest, feature) = feature("Hello. Test.\n\n").unwrap();
     assert_eq!(rest, "\n\n");
-    assert_eq!(feature, Feature {
-        name: "Hello".to_string(),
-        desc: "Test.".to_string()
-    });
+    assert_eq!(
+        feature,
+        Feature {
+            name: "Hello".to_string(),
+            desc: "Test.".to_string()
+        }
+    );
 }
 
 fn action_activation(s: &str) -> IResult<Activation> {
@@ -432,11 +444,14 @@ fn action_section(s: &str) -> IResult<ActionSection> {
         (s, Some(intro.trim().to_owned()))
     };
     let (s, actions) = many1(leading_ws(action)).parse_complete(s)?;
-    Ok((s, ActionSection {
-        title: title.trim().to_owned(),
-        desc,
-        actions,
-    }))
+    Ok((
+        s,
+        ActionSection {
+            title: title.trim().to_owned(),
+            desc,
+            actions,
+        },
+    ))
 }
 
 fn action(s: &str) -> IResult<Action> {
@@ -464,7 +479,10 @@ fn action(s: &str) -> IResult<Action> {
             || action_heading(next).is_ok()
             || next.starts_with("Appendix ")
             || next.starts_with("Chapter ")
-            || next.lines().next().is_some_and(|line| line.trim().eq_ignore_ascii_case(OPPORTUNITIES))
+            || next
+                .lines()
+                .next()
+                .is_some_and(|line| line.trim().eq_ignore_ascii_case(OPPORTUNITIES))
             || !(paragraph.contains('◆')
                 || paragraph.ends_with(' ')
                 || paragraph.trim_end().ends_with(':')
@@ -476,11 +494,14 @@ fn action(s: &str) -> IResult<Action> {
         (tail, paragraph) = take_until("\n\n").or(rest).parse_complete(next)?;
     }
     let description = &description[..description.len() - tail.len()];
-    Ok((tail, Action {
-        activation,
-        name,
-        desc: description.trim().into(),
-    }))
+    Ok((
+        tail,
+        Action {
+            activation,
+            name,
+            desc: description.trim().into(),
+        },
+    ))
 }
 
 const OPPORTUNITIES: &str = "opportunities and complications";
@@ -526,7 +547,11 @@ fn named_and_symbol_activations() {
             let (_, parsed) = action(&format!("{prefix} Example. Description.")).unwrap();
             assert_eq!(parsed.activation, expected);
             assert_eq!(parsed.name, "Example");
-            assert!(yaml_serde::to_string(&parsed).unwrap().starts_with(&format!("activation: {expected:?}")));
+            assert!(
+                yaml_serde::to_string(&parsed)
+                    .unwrap()
+                    .starts_with(&format!("activation: {expected:?}"))
+            );
         }
     }
     assert_eq!(action_activation("↩").unwrap().1, Activation::Reaction);
@@ -536,11 +561,14 @@ fn named_and_symbol_activations() {
 fn test_action() {
     let (rest, feature) = action("▶▶ Hello. Test.\n\n").unwrap();
     assert_eq!(rest, "\n\n");
-    assert_eq!(feature, Action {
-        name: "Hello".to_string(),
-        desc: "Test.".to_string(),
-        activation: Activation::Two
-    });
+    assert_eq!(
+        feature,
+        Action {
+            name: "Hello".to_string(),
+            desc: "Test.".to_string(),
+            activation: Activation::Two
+        }
+    );
 }
 
 #[test]
@@ -551,7 +579,9 @@ fn action_continuations_stop_at_sections() {
         ("Choose one:", "First. Move.\nSecond. Wait."),
         ("Move until ", "the next turn.\n\n If blocked, wait."),
     ] {
-        let text = format!("▶ Move. {first}\n\n{more}\n\n▷ Rest. Wait. \n\nopportunities and complications");
+        let text = format!(
+            "▶ Move. {first}\n\n{more}\n\n▷ Rest. Wait. \n\nopportunities and complications"
+        );
         let (remaining, parsed) = action(&text).unwrap();
         assert!(parsed.desc.ends_with(more));
         let (remaining, _) = action(remaining.trim_start()).unwrap();
@@ -561,7 +591,8 @@ fn action_continuations_stop_at_sections() {
 
 #[test]
 fn conditional_actions_between_regular_actions_and_outcomes() {
-    let parsed = parse_page("Scout
+    let parsed = parse_page(
+        "Scout
 Tier 1 Rival – Medium Humanoid
  Physical Cognitive Spiritual
  str def spd int def wil awa def pre
@@ -599,16 +630,23 @@ Opportunity or Complication here:
 Opportunity . Gain focus.
 Complication . Lose focus.
 
-Scout Tactics");
+Scout Tactics",
+    );
     let scout = &parsed[0];
     assert_eq!(scout.surge_skills.len(), 1);
     assert_eq!(scout.actions.len(), 1);
     assert_eq!(scout.action_sections.len(), 2);
     assert_eq!(scout.action_sections[0].title, "third ideal actions");
-    assert_eq!(scout.action_sections[0].desc.as_deref(), Some("After an oath, gain these actions:"));
+    assert_eq!(
+        scout.action_sections[0].desc.as_deref(),
+        Some("After an oath, gain these actions:")
+    );
     assert_eq!(scout.action_sections[0].actions.len(), 2);
     assert_eq!(scout.action_sections[1].desc, None);
-    assert_eq!(scout.action_sections[1].actions[0].activation, Activation::Reaction);
+    assert_eq!(
+        scout.action_sections[1].actions[0].activation,
+        Activation::Reaction
+    );
     assert_eq!(scout.opportunity.as_deref(), Some("Gain focus."));
     assert_eq!(scout.complication.as_deref(), Some("Lose focus."));
 }

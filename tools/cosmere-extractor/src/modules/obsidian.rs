@@ -1,0 +1,472 @@
+use super::{art::Asset, config::Settings, layout::*};
+use anyhow::{Result, ensure};
+use regex::Regex;
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fs,
+    path::Path,
+};
+type Index = BTreeMap<String, String>;
+fn key(t: &str) -> String {
+    t.to_lowercase().replace('’', "'")
+}
+fn gather(p: &Path, base: &Path, index: &mut Index) -> Result<()> {
+    if !p.is_dir() {
+        return Ok(());
+    }
+    for e in fs::read_dir(p)? {
+        let e = e?;
+        let path = e.path();
+        if e.file_type()?.is_symlink() {
+            continue;
+        }
+        if path.is_dir() {
+            gather(&path, base, index)?
+        } else if path.extension().is_some_and(|x| x == "md") {
+            let k = key(&path.file_stem().unwrap().to_string_lossy());
+            let v = path
+                .strip_prefix(base)
+                .unwrap_or(&path)
+                .with_extension("")
+                .to_string_lossy()
+                .replace('\\', "/");
+            index.entry(k).and_modify(|v| v.clear()).or_insert(v);
+        }
+    }
+    Ok(())
+}
+fn link(path: &str, label: &str) -> String {
+    format!("[[{path}|{label}]]")
+}
+fn write(out: &Path, path: &str, body: &str) -> Result<()> {
+    let file = out.join(format!("{path}.md"));
+    fs::create_dir_all(file.parent().unwrap())?;
+    fs::write(file, body)?;
+    Ok(())
+}
+fn meta(n: &Note, title: &str, s: &Settings) -> String {
+    let mut a = format!(
+        "---\ntitle: {:?}\ntype: {}\nsystem: Cosmere RPG\nmodule: {title:?}\nsourcebook: {:?}\npage_start: {}\npage_end: {}\naliases: [{:?}]\ntags: [cosmere, {}, {}]\n",
+        n.name,
+        n.kind,
+        s.title,
+        n.start.saturating_sub(s.offset),
+        n.end.saturating_sub(s.offset),
+        n.name,
+        safe(title).to_lowercase().replace(' ', "-"),
+        n.kind
+    );
+    if n.ch > 0 && n.kind != "appendix" && n.kind != "item" {
+        a += &format!("chapter: {}\n", n.ch)
+    }
+    if n.num > 0 {
+        a += &format!("scene: {}\n", n.num)
+    }
+    a + &format!("---\n\n# {}\n\n", n.name)
+}
+pub fn render(
+    out: &Path,
+    notes: &mut [Note],
+    art: &[Asset],
+    s: &Settings,
+    sel: &[bool],
+    warn: &mut Vec<String>,
+) -> Result<()> {
+    let vault = s
+        .obsidian
+        .vault_root
+        .as_deref()
+        .unwrap_or(Path::new("."))
+        .canonicalize()?;
+    let dir = out.canonicalize()?;
+    let prefix = dir
+        .strip_prefix(&vault)
+        .ok()
+        .filter(|_| s.obsidian.vault_root.is_some())
+        .map(|v| v.to_string_lossy().replace('\\', "/"))
+        .filter(|v| !v.is_empty())
+        .map(|v| v + "/")
+        .unwrap_or_default();
+    let mut stats = Index::new();
+    let mut ext = Index::new();
+    let mut items = Index::new();
+    for (k, p) in &s.references {
+        if p.exists() {
+            let p = p.canonicalize()?;
+            gather(
+                &p,
+                if p.starts_with(&vault) {
+                    &vault
+                } else {
+                    p.parent().unwrap_or(&p)
+                },
+                match k.as_str() {
+                    "adversaries" => &mut stats,
+                    "items" => &mut items,
+                    _ => &mut ext,
+                },
+            )?
+        }
+    }
+    for m in [&mut stats, &mut ext, &mut items] {
+        m.retain(|k, v| {
+            if v.is_empty() {
+                warn.push(format!("Ambiguous external name {k}"))
+            }
+            !v.is_empty()
+        })
+    }
+    ext.extend(stats.clone());
+    ext.extend(items.clone());
+    let root = notes[0].path.split('/').next().unwrap().to_owned();
+    let mut targets = ext;
+    let mut local = BTreeMap::<String, Vec<(usize, String)>>::new();
+    let mut paths = BTreeSet::new();
+    let mut scenes = vec![];
+    let mut shared = BTreeSet::new();
+    for (i, n) in notes.iter_mut().enumerate() {
+        ensure!(paths.insert(key(&n.path)), "Duplicate note path {}", n.path);
+        if n.kind == "scene" {
+            scenes.push(i)
+        }
+        let mut dest = prefix.clone() + &n.path;
+        if n.kind == "item"
+            && let Some(path) = items.get(&key(&n.name))
+        {
+            dest = path.clone();
+            shared.insert(i);
+        }
+        if matches!(n.kind, "character" | "item") {
+            targets.insert(key(&n.name), dest.clone());
+        }
+        local
+            .entry(key(&n.name))
+            .or_default()
+            .push((i, dest.clone()));
+        if n.kind == "chapter" {
+            local
+                .entry(format!("chapter {}", n.ch))
+                .or_default()
+                .push((i, dest.clone()))
+        }
+        for h in &n.heads {
+            local
+                .entry(key(h))
+                .or_default()
+                .push((i, format!("{dest}#{h}")))
+        }
+    }
+    let mut actors = stats.clone();
+    for (a, b) in &s.aliases {
+        if let Some(v) = targets
+            .get(&key(a))
+            .filter(|v| v.contains("/Characters/"))
+            .cloned()
+        {
+            targets.insert(key(b), v);
+        }
+    }
+    for (a, b) in &s.aliases {
+        let (a, b) = (key(a), key(b));
+        if let Some(path) = stats.get(&b) {
+            actors.insert(a.clone(), path.clone());
+        }
+        if let Some(path) = targets.get(&b).cloned() {
+            targets.insert(a.clone(), path);
+        }
+        if let Some(path) = targets.get(&a).cloned() {
+            targets.insert(b, path);
+        }
+    }
+    for (i, n) in notes
+        .iter()
+        .enumerate()
+        .filter(|(_, n)| n.kind == "character")
+    {
+        let short = key(n.name.split(" the ").next().unwrap());
+        targets.insert(short.clone(), prefix.clone() + &notes[i].path);
+        if let Some(path) = stats.get(&short) {
+            actors.insert(key(&n.name), path.clone());
+        }
+    }
+    let mut keys: Vec<_> = targets
+        .keys()
+        .chain(local.keys())
+        .filter(|k| k.len() > 2)
+        .map(|k| regex::escape(k).replace("'", "['’]"))
+        .collect();
+    keys.sort_by_key(|k| std::cmp::Reverse(k.len()));
+    keys.dedup();
+    let re = Regex::new(&format!(
+        r"(?i)\b(?:map\s+\d+(?:\.\d+)?|{})\b",
+        keys.join("|")
+    ))?;
+    let navlink = |i: usize| link(&(prefix.clone() + &notes[i].path), &notes[i].name);
+    let mut backlinks = BTreeMap::<String, BTreeSet<String>>::new();
+    let chapter_ref = Regex::new(r"(?i)^.{0,28}?chapter (\d+)\b")?;
+    let mut rendered = vec![String::new(); notes.len()];
+    for (i, n) in notes.iter().enumerate() {
+        let mut adversaries = BTreeMap::new();
+        let mut chars = BTreeMap::new();
+        let mut text = String::new();
+        for line in n.body.lines() {
+            if line.starts_with('#') || line.starts_with("> [!") {
+                text += line;
+                text.push('\n');
+                continue;
+            }
+            let table = line.starts_with('|');
+            let mut last = 0;
+            for m in re.find_iter(line) {
+                let label = m.as_str();
+                let k = key(label);
+                let path = if let Some(c) = MAP.captures(label) {
+                    let v = art
+                        .iter()
+                        .find(|a| a.id == c[1])
+                        .map(|a| prefix.clone() + &a.path);
+                    if v.is_none() && sel[i] {
+                        warn.push(format!("{} missing {label}", n.name))
+                    }
+                    v
+                } else {
+                    let is_ref = line[..m.start()].ends_with(['“', '"'])
+                        || k.starts_with("chapter ")
+                        || n.kind == "appendix"
+                        || line[..m.start()].to_lowercase().ends_with("see ");
+                    let mut path = targets.get(&k).cloned();
+                    if n.kind == "appendix"
+                        && path.is_none()
+                        && !line[..m.start()].ends_with(['“', '"'])
+                    {
+                        continue;
+                    }
+                    if is_ref
+                        && path.is_none()
+                        && let Some(options) = local.get(&k)
+                    {
+                        let tail = &line[m.end()..];
+                        if tail.starts_with("” section at the start of each chapter") {
+                            continue;
+                        }
+                        let chapter = chapter_ref
+                            .captures(tail)
+                            .and_then(|c| c[1].parse::<u32>().ok());
+                        let same: Vec<_> = options
+                            .iter()
+                            .filter(|(j, _)| {
+                                chapter.map_or(notes[*j].ch == n.ch, |v| notes[*j].ch == v)
+                            })
+                            .collect();
+                        if options
+                            .iter()
+                            .filter(|(j, _)| notes[*j].kind == "scene")
+                            .count()
+                            == 1
+                        {
+                            path = options
+                                .iter()
+                                .find(|(j, _)| notes[*j].kind == "scene")
+                                .map(|v| v.1.clone())
+                        } else if let Some((_, dest)) = options.iter().find(|(j, _)| *j == i) {
+                            path = Some(dest.clone())
+                        } else if options.len() == 1 {
+                            path = Some(options[0].1.clone())
+                        } else if same.len() == 1 {
+                            path = Some(same[0].1.clone())
+                        } else if path.is_none() {
+                            warn.push(format!("{} ambiguous {label}", n.name))
+                        }
+                    }
+                    if let Some(stat) = actors.get(&k) {
+                        adversaries
+                            .insert(stat.clone(), stat.rsplit('/').next().unwrap().to_owned());
+                        if line[m.end()..]
+                            .trim_start()
+                            .to_lowercase()
+                            .starts_with("statblock")
+                        {
+                            path = Some(stat.clone())
+                        }
+                    }
+                    path
+                };
+                if let Some(path) = path.filter(|v| v != &(prefix.clone() + &n.path)) {
+                    if path.contains("/Characters/") {
+                        chars.insert(path.clone(), path.rsplit('/').next().unwrap().to_owned());
+                    }
+                    if n.kind == "scene" {
+                        backlinks
+                            .entry(path.clone())
+                            .or_default()
+                            .insert(navlink(i));
+                    }
+                    text += &line[last..m.start()];
+                    let l = link(&path, label);
+                    text += &if table { l.replace('|', "\\|") } else { l };
+                    last = m.end();
+                }
+            }
+            text += &line[last..];
+            text.push('\n');
+        }
+        let mut content = meta(n, &notes[0].name, s);
+        let mut nav = String::new();
+        if let Some(j) = scenes.iter().position(|v| *v == i) {
+            let mut parts = vec![];
+            if j > 0 {
+                parts.push(format!("← {}", navlink(scenes[j - 1])))
+            }
+            parts.push(navlink(n.parent));
+            if j + 1 < scenes.len() {
+                parts.push(format!("{} →", navlink(scenes[j + 1])))
+            }
+            nav = parts.join(" · ");
+            content += &format!("{nav}\n\n");
+        }
+        let maps: BTreeSet<_> = art
+            .iter()
+            .filter(|a| a.kind == "Maps" && n.maps.contains(&a.id))
+            .map(|a| &a.path)
+            .collect();
+        let resources =
+            !maps.is_empty() || n.kind == "scene" && (!adversaries.is_empty() || !chars.is_empty());
+        if resources {
+            content += "[[#Resources|Jump to Resources]]\n\n"
+        }
+        if n.kind == "scene"
+            && n.heads.len() >= s.obsidian.scene_contents_threshold
+            && !n.heads.is_empty()
+        {
+            content += "## Contents\n\n";
+            for h in &n.heads {
+                content += &format!("- [[#{h}]]\n")
+            }
+            content.push('\n');
+        }
+        for pic in &n.pics {
+            content += &format!("![[{prefix}{pic}]]\n\n")
+        }
+        if !text.trim().is_empty() {
+            content += text.trim();
+            content += "\n\n";
+        }
+        if !n.related_modules.is_empty() {
+            content += if n.name == s.title {
+                "## Adventures\n\n"
+            } else {
+                "## Sourcebook\n\n"
+            };
+            for title in &n.related_modules {
+                let dir = safe(title);
+                content += &format!("- [[{prefix}{dir}/{dir}|{title}]]\n")
+            }
+            content.push('\n');
+        }
+        if n.kind == "appendix" && n.name == "Adversaries" {
+            content += "## Statblocks\n\n";
+            for h in &n.heads {
+                if let Some(stat) = actors.get(&key(h)) {
+                    content += &format!("- {}\n", link(stat, h))
+                } else {
+                    warn.push(format!("PDF {} missing statblock {h}", n.start));
+                    content += &format!("- {h}\n")
+                }
+            }
+        }
+        if n.kind == "character"
+            && let Some(stat) = actors.get(&key(&n.name))
+        {
+            content += &format!("## Statistics\n\n![[{stat}]]\n\n")
+        }
+        if i == 0 || notes.iter().any(|child| child.parent == i) {
+            content += "## Index\n\n";
+            for (j, child) in notes.iter().enumerate().skip(1) {
+                if i != 0 && child.parent != i {
+                    continue;
+                }
+                if i == 0 && child.parent != 0 {
+                    content += "  "
+                }
+                if shared.contains(&j) {
+                    content += &format!("- {}\n", link(&items[&key(&child.name)], &child.name));
+                    if i != 0 {
+                        content += &format!("\n{}\n\n", child.body.trim())
+                    }
+                } else {
+                    content += &format!("- {}\n", navlink(j))
+                }
+            }
+            if i == 0 {
+                content += "\n## Galleries\n\n";
+                for k in ["Maps", "Handouts", "Illustrations"] {
+                    content += &format!("- [[{prefix}{root}/Assets/{k}/{k}|{k}]]\n")
+                }
+            }
+        }
+        if resources {
+            content += "## Resources\n\n";
+            if !maps.is_empty() {
+                content += "### Maps\n\n";
+                for path in maps {
+                    content += &format!("![[{prefix}{path}]]\n\n")
+                }
+            }
+            if n.kind == "scene" {
+                for (title, group) in [("Adversaries", adversaries), ("Characters", chars)] {
+                    if !group.is_empty() {
+                        content += &format!("### {title}\n\n")
+                    }
+                    for (path, label) in group {
+                        content += &format!("- {}\n", link(&path, &label));
+                        if title == "Adversaries" && s.obsidian.embed_statblocks {
+                            content += &format!("\n> [!example]- {label}\n> ![[{path}]]\n\n")
+                        }
+                    }
+                }
+            }
+        }
+        if !nav.is_empty() {
+            content += &format!("\n---\n\n{nav}\n")
+        }
+        rendered[i] = content;
+    }
+    for (i, n) in notes.iter().enumerate() {
+        if !sel[i] || shared.contains(&i) {
+            continue;
+        }
+        if n.kind == "character"
+            && let Some(back) = backlinks.get(&(prefix.clone() + &n.path))
+        {
+            rendered[i] += "## Scenes\n\n";
+            for l in back {
+                rendered[i] += &format!("- {l}\n")
+            }
+        }
+        write(out, &n.path, &rendered[i])?;
+    }
+    if sel.iter().all(|v| *v) {
+        for k in ["Maps", "Handouts", "Illustrations"] {
+            let mut gallery = format!("---\ntype: gallery\ntitle: {k}\n---\n\n# {k}\n");
+            for a in art.iter().filter(|a| a.kind == k) {
+                gallery += &format!(
+                    "\n## {}\n\n![[{prefix}{}|500]]\n\nSource pages {}\n\n",
+                    a.who,
+                    a.path,
+                    a.pages
+                        .iter()
+                        .map(|p| p.saturating_sub(s.offset).to_string())
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                );
+                for (i, _) in notes.iter().enumerate().filter(|(_, n)| {
+                    !a.id.is_empty() && n.maps.contains(&a.id) || n.pics.contains(&a.path)
+                }) {
+                    gallery += &format!("- {}\n", navlink(i))
+                }
+            }
+            write(out, &format!("{root}/Assets/{k}/{k}"), &gallery)?;
+        }
+    }
+    Ok(())
+}

@@ -1,0 +1,85 @@
+# cosmere-extractor
+
+A native Rust CLI and library for Cosmere RPG adversaries and Obsidian adventures. Supply local PDFs. Run these PowerShell commands from the repository root.
+
+## Build and extract
+
+```powershell
+cargo build --release --locked --manifest-path tools/cosmere-extractor/Cargo.toml
+$extractor = '.\tools\cosmere-extractor\target\release\cosmere-extractor.exe'
+
+& $extractor statblocks --pdf 'sourcebooks/Stormlight World Guide.pdf'
+& $extractor module --pdf sourcebooks/Stonewalkers.pdf --extract-statblocks
+& $extractor module --pdf 'sourcebooks/Stormlight Scenarios.pdf'
+& $extractor validate --out-dir modules --strict
+```
+
+Cargo downloads dependencies on the first build. Extraction itself runs offline. The old standalone executable has been retired. To migrate a statblock command, replace its executable with `cosmere-extractor statblocks` and keep the original flags.
+
+The default statblock format is `obsidian-inline`. Other formats are `obsidian-frontmatter`, `yaml` and `raw`. Use `--pages stonewalkers` (136–170), `--pages stormlight-worldguide` (191–269) or a physical PDF range such as `--pages 136-138,140`. The two presets are detected automatically. For rendered statistics import the [Plotweaver Adversary layout](../statblock-layouts/Plotweaver-Adversary.json) into Fantasy Statblocks. Adventure notes use native Obsidian features.
+
+## Output
+
+Start with `modules/Stonewalkers/Stonewalkers.md`. Stormlight Scenarios produces a shared introduction and seven independently navigable adventures. By default put the contents of `modules/` at the vault root and the shared `statblocks/` folder alongside them. Configure a vault root to generate longer vault-relative links.
+
+Generated paths are overwritten on every run. Store GM notes separately. Obsolete files remain on disk. Module extraction reads existing statblocks by default. Only `--extract-statblocks` writes them, using `--statblocks-dir` or the configured adversary folder.
+
+Maps come from native PDF image streams. PNG encoding preserves decoded pixel dimensions without rendering a page or adding overlays. Original compression and markings remain. Review images before sharing them. See each module's Assets folder for galleries.
+
+## Profiles and overrides
+
+Built-in profiles live in [profiles](profiles). Rebuild after changing embedded data. For local changes, use `--config cosmere.local.yaml` with any subset of the following keys. Paths are relative to the working directory unless absolute.
+
+```yaml
+output:
+  modules: D:/Vault/Modules
+references:
+  adversaries: D:/Vault/Adversaries
+  items: D:/Vault/Items
+  conditions: D:/Vault/Conditions
+obsidian:
+  vault_root: D:/Vault
+  embed_statblocks: true
+  scene_contents_threshold: 3
+symbols:
+  '#OPPORTUNITY#': '[Opportunity]'
+aliases:
+  bandits: Bandit
+page_columns:
+  23: 2
+headings:
+  Shelter From the Storm: scene
+maps:
+  '1.2': [Shelter From the Storm, Bandit Ambush]
+```
+
+CLI flags override personal settings, which override the selected profile and base Cosmere YAML. Use `--profile path/to/book.yaml` for a custom profile extending `cosmere`. Unknown books use the common layout and generate a suggested YAML file alongside their report. A book with a different edition or a different layout may require adjustments.
+
+Page keys are physical PDF pages starting at one. The offset converts those to printed page numbers. Heading roles include `chapter`, `scene`, `ignore` and `section`. Use `corrections` for page-specific text replacements, `images` for explicit `map:Name`, `handout:Name`, `portrait:Name` or `skip` entries, and `image_index` for a zero-based choice among candidate rasters sorted by descending area. Inspect the result when tuning profiles. The shared symbol dictionary is in [data/icon_map.yaml](data/icon_map.yaml).
+
+## Inspection and diagnostics
+
+```powershell
+& $extractor inspect --pdf sourcebooks/Stonewalkers.pdf --pages 23,32
+& $extractor module --pdf sourcebooks/Stonewalkers.pdf --chapter 1
+& $extractor module --pdf sourcebooks/Stonewalkers.pdf --pages 23-26
+& $extractor review --report reports/cosmere-extractor/Stonewalkers.md --config cosmere.local.yaml
+& $extractor module --pdf sourcebooks/Stonewalkers.pdf --config cosmere.local.yaml --strict
+```
+
+Partial runs regenerate matching complete scene notes and required maps. Start with a full run for complete navigation. Chapter selection includes the chapter note. Physical page selection skips aggregate indexes. Both modes analyze the book to resolve links.
+
+The CLI searches ancestors of the working directory and executable for this repository. Reports default to `reports/cosmere-extractor/` in the repository. Use `--report-dir` to choose another directory outside the module output. Without a repository or explicit destination, diagnostics go to the terminal. Review accepts lines such as `symbols U+E001=Special` or `aliases scouts=Scout`. A blank line saves the YAML file. Rerun extraction to apply it.
+
+Strict mode returns failure for reported warnings. Validation checks files, heading destinations and duplicate scene image embeds. It cannot certify transcription accuracy, semantic link matches, typography, table grouping or image suitability. Unknown vector artwork can be indistinguishable from decorations. Image-only PDFs require a separate OCR workflow.
+
+## Tests
+
+```powershell
+cargo test --release --locked --manifest-path tools/cosmere-extractor/Cargo.toml
+$env:COSMERE_TEST_BOOKS = '1'
+cargo test --release --locked --manifest-path tools/cosmere-extractor/Cargo.toml --test extraction
+```
+
+Synthetic tests need no sourcebooks. The second command enables local adventure checks when the PDFs exist under `sourcebooks/`. The original opt-in statblock snapshot harness remains in `src/test_copyrighted.rs`. Keep PDFs, extracted content, local snapshots and personal vault settings out of version control.
+

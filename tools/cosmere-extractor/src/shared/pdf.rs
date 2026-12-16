@@ -1,16 +1,16 @@
-use std::collections::{HashMap, HashSet};
 use std::mem;
 use std::sync::Arc;
 
 use euclid::{Transform2D, vec2};
 use hayro_syntax::Pdf;
-use lazy_static::lazy_static;
+
 use pdf_extract::{MediaBox, OutputDev, OutputError, Transform};
 #[cfg(feature = "rayon")]
 use rayon::iter::ParallelIterator;
 
 struct ExtendedPlainTextOutput<'a> {
     writer: &'a mut String,
+    lines: Option<&'a mut Vec<crate::modules::Line>>,
     last_end: f64,
     last_y: f64,
     first_char: bool,
@@ -46,6 +46,28 @@ impl OutputDev for ExtendedPlainTextOutput<'_> {
         let transformed_font_size =
             (transformed_font_size_vec.x * transformed_font_size_vec.y).sqrt();
         let (x, y) = (position.m31, position.m32);
+        if let Some(ls) = self.lines.as_mut() {
+            let size = transformed_font_size;
+            if ls.last().is_none_or(|l| {
+                l.size < 0. || (l.y - y).abs() > 2.0 || x - l.end > 15.0 || x < l.end - 6.0
+            }) {
+                ls.push(crate::modules::Line {
+                    x,
+                    y,
+                    size,
+                    end: x,
+                    text: String::new(),
+                });
+            }
+            let l = ls.last_mut().unwrap();
+            if x - l.end > size * 0.15 && !l.text.ends_with(" ") {
+                l.text.push(' ');
+            }
+            l.text.push_str(&mem::take(&mut self.pending_icons));
+            l.text.push_str(char);
+            l.end = x + width * size;
+            return Ok(());
+        }
         use std::fmt::Write;
         if self.first_char {
             let y_spacing = (y - self.last_y).abs();
@@ -119,35 +141,32 @@ impl OutputDev for ExtendedPlainTextOutput<'_> {
         _color: &[f64],
         path: &pdf_extract::Path,
     ) -> Result<(), OutputError> {
-        lazy_static! {
-            static ref icon_map: HashMap<String, String> =
-                yaml_serde::from_str::<HashMap<String, HashSet<String>>>(include_str!(
-                    "icon_map.yaml"
-                ))
-                .unwrap()
-                .into_iter()
-                .flat_map(|(a, b)| b.into_iter().map(move |b| (b, a.clone())))
-                .collect();
-        }
-
-        if let Some(icon) = icon_map.get(&format!("{path:?}")) {
-            // self.output_character(trm, 1.0, 0., 4.5, icon)
-            // icons usually should not come last in any expression (at least a trailing `.`
-            // should follow).
-            self.pending_icons.push_str(icon);
-        } else {
-            // eprintln!("{path:?}@{_color:?}");
-            // self.pending_icons.push_str(&format!("{path:?}@{_color:?}"))
+        if let Some(icon) = super::symbols::recognize(path, self.lines.is_some()) {
+            if let Some(lines) = self.lines.as_mut()
+                && icon.starts_with('#')
+            {
+                let pos = _trm.post_transform(&self.flip_ctm);
+                lines.push(crate::modules::Line {
+                    x: pos.m31,
+                    y: pos.m32,
+                    end: pos.m31,
+                    size: -1.,
+                    text: icon.into(),
+                });
+            } else {
+                self.pending_icons.push_str(icon);
+            }
         }
         self.begin_word()
     }
 }
 
-fn extract_text_by_page(pdf: &Pdf, page_num: u32) -> Result<String, OutputError> {
+pub fn page_text(pdf: &Pdf, page_num: u32) -> Result<String, OutputError> {
     let mut s = String::new();
     {
         let mut output = ExtendedPlainTextOutput {
             writer: &mut s,
+            lines: None,
             last_end: 100000.,
             first_char: false,
             last_y: 0.,
@@ -176,5 +195,41 @@ pub fn extract_pages_rayon(
 
 fn extractor(pdf: Vec<u8>) -> impl Fn(u32) -> (u32, String) {
     let pdf = Pdf::new(Arc::new(pdf)).unwrap();
-    move |p| (p, extract_text_by_page(&pdf, p).unwrap())
+    move |p| (p, page_text(&pdf, p).unwrap())
+}
+
+pub fn lines(pdf: &Pdf, n: u32) -> Result<Vec<crate::modules::Line>, OutputError> {
+    let mut ls = vec![];
+    let mut s = String::new();
+    let mut out = ExtendedPlainTextOutput {
+        writer: &mut s,
+        lines: Some(&mut ls),
+        last_end: 0.,
+        last_y: 0.,
+        first_char: false,
+        flip_ctm: Transform2D::identity(),
+        pending_icons: String::new(),
+    };
+    pdf_extract::output_doc_page(pdf, &mut out, n)?;
+
+    // Table result icons are drawn independently of the text, sometimes after the whole table.
+    let icons: Vec<_> = ls.iter().filter(|l| l.size < 0.).cloned().collect();
+    ls.retain(|l| l.size >= 0.);
+    for mut icon in icons {
+        let near = ls
+            .iter_mut()
+            .filter(|l| l.size == 8.5 && (l.y - icon.y).abs() < 8. && (l.x - icon.x).abs() < 40.)
+            .min_by_key(|l| ((l.y - icon.y).abs() * 100.) as i32);
+        if let Some(l) = near {
+            if l.text == "O" || l.text == "C" {
+                l.text = icon.text
+            } else {
+                l.text = format!("{} | {}", icon.text, l.text)
+            }
+        } else {
+            icon.size = 9.5;
+            ls.push(icon)
+        }
+    }
+    Ok(ls)
 }
