@@ -41,21 +41,74 @@ fn link(path: &str, label: &str) -> String {
 fn write(out: &Path, path: &str, body: &str) -> Result<()> {
     let file = out.join(format!("{path}.md"));
     fs::create_dir_all(file.parent().unwrap())?;
-    fs::write(file, body)?;
+    fs::write(file, compact_headings(body))?;
     Ok(())
 }
+fn compact_headings(body: &str) -> String {
+    let mut result = String::with_capacity(body.len());
+    let mut previous_heading = false;
+    let mut blanks = 0;
+    for line in body.lines() {
+        if line.trim().is_empty() {
+            blanks += 1;
+            continue;
+        }
+        let heading = line.starts_with('#') && line.trim_start_matches('#').starts_with(' ');
+        if !heading && !previous_heading {
+            for _ in 0..blanks {
+                result.push('\n');
+            }
+        }
+        blanks = 0;
+        result.push_str(line);
+        result.push('\n');
+        previous_heading = heading;
+    }
+    result
+}
+
+fn note_aliases(n: &Note, s: &Settings) -> Vec<String> {
+    let filename = n.path.rsplit('/').next().unwrap();
+    let mut candidates = vec![n.name.as_str()];
+    if n.kind == "character" {
+        if let Some((short, _)) = n.name.split_once(" the ") {
+            candidates.push(short);
+        }
+        if let Some(short) = s.aliases.get(&n.name) {
+            candidates.push(short);
+        }
+    }
+    let mut seen = BTreeSet::from([key(filename)]);
+    candidates
+        .into_iter()
+        .map(str::trim)
+        .filter(|v| !v.is_empty() && seen.insert(key(v)))
+        .map(str::to_owned)
+        .collect()
+}
 fn meta(n: &Note, title: &str, s: &Settings) -> String {
+    let module = if s.collection && title == s.title {
+        String::new()
+    } else {
+        format!("module: {title:?}\n")
+    };
     let mut a = format!(
-        "---\ntitle: {:?}\ntype: {}\nsystem: Cosmere RPG\nmodule: {title:?}\nsourcebook: {:?}\npage_start: {}\npage_end: {}\naliases: [{:?}]\ntags: [cosmere, {}, {}]\n",
+        "---\ntitle: {:?}\ntype: {}\nsystem: Cosmere RPG\n{module}sourcebook: {:?}\npage_start: {}\npage_end: {}\ntags: [cosmere, {}, {}]\n",
         n.name,
         n.kind,
         s.title,
         n.start.saturating_sub(s.offset),
         n.end.saturating_sub(s.offset),
-        n.name,
         safe(title).to_lowercase().replace(' ', "-"),
         n.kind
     );
+    let aliases = note_aliases(n, s);
+    if !aliases.is_empty() {
+        a += &format!("aliases: {aliases:?}\n");
+    }
+    if n.item.is_some() {
+        a += "statblock: inline\n";
+    }
     if n.ch > 0 && n.kind != "appendix" && n.kind != "item" {
         a += &format!("chapter: {}\n", n.ch)
     }
@@ -63,6 +116,32 @@ fn meta(n: &Note, title: &str, s: &Settings) -> String {
         a += &format!("scene: {}\n", n.num)
     }
     a + &format!("---\n\n# {}\n\n", n.name)
+}
+
+#[test]
+fn aliases_exclude_the_filename_and_repeated_short_names() {
+    let mut settings = Settings::default();
+    let mut note = Note::new(
+        "Ylt the Truthwatcher",
+        "character",
+        "Demo/Characters/Ylt the Truthwatcher".into(),
+        0,
+        0,
+        1,
+    );
+    settings.aliases.insert(note.name.clone(), "Ylt".into());
+    assert_eq!(note_aliases(&note, &settings), ["Ylt"]);
+    note.name = "Ylt".into();
+    note.path = "Demo/Characters/Ylt".into();
+    assert!(!meta(&note, "Demo", &settings).contains("aliases:"));
+}
+
+#[test]
+fn headings_touch_content_but_paragraphs_remain_separate() {
+    assert_eq!(
+        compact_headings("# Title\n\nFirst\n\nSecond\n\n## Next\n\nThird\n"),
+        "# Title\nFirst\n\nSecond\n## Next\nThird\n"
+    );
 }
 pub fn render(
     out: &Path,
@@ -118,7 +197,10 @@ pub fn render(
     }
     ext.extend(stats.clone());
     ext.extend(items.clone());
-    let root = notes[0].path.split('/').next().unwrap().to_owned();
+    let root = module_dir(&notes[0].name, s);
+    let galleries: Vec<_> = ["Maps", "Handouts", "Illustrations"].into_iter()
+        .filter(|kind| art.iter().any(|asset| asset.kind == *kind))
+        .collect();
     let mut targets = ext;
     let mut local = BTreeMap::<String, Vec<(usize, String)>>::new();
     let mut paths = BTreeSet::new();
@@ -311,6 +393,9 @@ pub fn render(
             text.push('\n');
         }
         let mut content = meta(n, &notes[0].name, s);
+        if let Some(item) = &n.item {
+            content += &format!("```statblock\n{}```\n\n", item.yaml(&n.name)?);
+        }
         let mut nav = String::new();
         if let Some(j) = scenes.iter().position(|v| *v == i) {
             let mut parts = vec![];
@@ -358,8 +443,8 @@ pub fn render(
                 "## Sourcebook\n\n"
             };
             for title in &n.related_modules {
-                let dir = safe(title);
-                content += &format!("- [[{prefix}{dir}/{dir}|{title}]]\n")
+                let dir = module_dir(title, s);
+                content += &format!("- [[{prefix}{dir}/{}|{title}]]\n", safe(title))
             }
             content.push('\n');
         }
@@ -397,9 +482,9 @@ pub fn render(
                     content += &format!("- {}\n", navlink(j))
                 }
             }
-            if i == 0 {
+            if i == 0 && !galleries.is_empty() {
                 content += "\n## Galleries\n\n";
-                for k in ["Maps", "Handouts", "Illustrations"] {
+                for k in &galleries {
                     content += &format!("- [[{prefix}{root}/Assets/{k}/{k}|{k}]]\n")
                 }
             }
@@ -446,7 +531,7 @@ pub fn render(
         write(out, &n.path, &rendered[i])?;
     }
     if sel.iter().all(|v| *v) {
-        for k in ["Maps", "Handouts", "Illustrations"] {
+        for k in galleries {
             let mut gallery = format!("---\ntype: gallery\ntitle: {k}\n---\n\n# {k}\n");
             for a in art.iter().filter(|a| a.kind == k) {
                 gallery += &format!(

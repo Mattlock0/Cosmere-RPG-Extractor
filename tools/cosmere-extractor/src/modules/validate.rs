@@ -26,7 +26,8 @@ pub fn validate(root: &Path, vault: &Path) -> Result<Vec<String>> {
         for c in re.captures_iter(&body) {
             let t = c[1].split('|').next().unwrap().trim_end_matches('\\');
             let (name, h) = t.split_once('#').unwrap_or((t, ""));
-            if name.ends_with(".png")
+            let image = name.ends_with(".png") || name.ends_with(".jpg");
+            if image
                 && body.contains("type: scene\n")
                 && body[..c.get(0).unwrap().start()].ends_with('!')
                 && !images.insert(name.to_owned())
@@ -40,7 +41,7 @@ pub fn validate(root: &Path, vault: &Path) -> Result<Vec<String>> {
             let local = root.parent().unwrap_or(root);
             let mut path = file.clone();
             if !name.is_empty() {
-                let dest = if name.ends_with(".png") {
+                let dest = if image {
                     name.into()
                 } else {
                     format!("{name}.md")

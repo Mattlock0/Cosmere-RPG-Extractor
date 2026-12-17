@@ -17,6 +17,7 @@ pub struct Note {
     pub start: u32,
     pub end: u32,
     pub body: String,
+    pub item: Option<super::item::Item>,
     pub heads: Vec<String>,
     pub maps: BTreeSet<String>,
     pub pics: Vec<String>,
@@ -434,12 +435,21 @@ impl Flow {
         self.x = l.x;
     }
 }
+pub fn module_dir(title: &str, s: &Settings) -> String {
+    if s.collection && title != s.title {
+        format!("{}/{}", safe(&s.title), safe(title))
+    } else {
+        safe(title)
+    }
+}
+
 pub fn build(title: &str, pages: &[(u32, Vec<Line>)], s: &Settings) -> Vec<Note> {
-    let root = safe(title);
+    let root = module_dir(title, s);
+    let introduction = s.collection && title == s.title;
     let mut notes = vec![Note::new(
         title,
-        "module",
-        format!("{root}/{root}"),
+        if introduction { "introduction" } else { "module" },
+        format!("{root}/{}", safe(title)),
         0,
         0,
         pages[0].0,
@@ -480,7 +490,7 @@ pub fn build(title: &str, pages: &[(u32, Vec<Line>)], s: &Settings) -> Vec<Note>
                 continue;
             }
             if l.size == 23. || role == "chapter" {
-                if t == title {
+                if t == title || (introduction && t == "Introduction") {
                     continue;
                 }
                 let kind = if appendix || p == s.items {
@@ -583,6 +593,11 @@ pub fn build(title: &str, pages: &[(u32, Vec<Line>)], s: &Settings) -> Vec<Note>
             }
             let n = &mut notes[current];
             n.end = p;
+            // Preserve hanging indents before Flow merges trait paragraphs.
+            if n.kind == "item" {
+                n.item.get_or_insert_with(Default::default).push(l);
+                continue;
+            }
             if l.size == 18. && appendix {
                 n.heading(t, 2);
                 continue;

@@ -56,6 +56,12 @@ fn synthetic_pipeline() {
     assert!(r.status.success(), "{r:?}");
     let path = dir.join("modules/Demo/01 - The Crossing/01 - Arrive.md");
     let text = fs::read_to_string(&path).unwrap();
+    let overview = fs::read_to_string(dir.join("modules/Demo/Demo.md")).unwrap();
+    assert!(overview.contains("Demo/Assets/Maps/Maps"));
+    for kind in ["Illustrations", "Handouts"] {
+        assert!(!overview.contains(&format!("Assets/{kind}")));
+        assert!(!dir.join("modules/Demo/Assets").join(kind).exists());
+    }
     assert_eq!(
         text.matches("![[Demo/Assets/Maps/Map 1 - Camp.png]]")
             .count(),
@@ -145,6 +151,8 @@ fn local_books() {
                 &pdf,
                 "--out-dir",
                 "target/test-books",
+                "--statblocks-dir",
+                "target/test-books/statblocks",
                 "--report-dir",
                 "target/test-reports",
             ],
@@ -152,6 +160,33 @@ fn local_books() {
         );
         assert!(r.status.success(), "{r:?}");
         if book == "Stonewalkers" {
+            let module = root.join("target/test-books/Stonewalkers");
+            assert!(root.join("target/test-books/statblocks/Ylt.md").is_file());
+            let ylt = fs::read_to_string(module.join("Characters/Ylt the Truthwatcher.md")).unwrap();
+            assert!(ylt.contains("aliases: [\"Ylt\"]"));
+            assert!(ylt.contains("\n# Ylt the Truthwatcher\n![[Stonewalkers/Assets/Illustrations/Ylt.png]]"));
+            let portrait = fs::read(module.join("Assets/Illustrations/Axies.png")).unwrap();
+            let mut decoder = png::Decoder::new(std::io::Cursor::new(portrait)).read_info().unwrap();
+            let mut pixels = vec![0; 270 * 307 * 4];
+            let frame = decoder.next_frame(&mut pixels).unwrap();
+            assert_eq!(frame.color_type, png::ColorType::Rgba);
+            assert!(pixels[(16 * 270 + 232) * 4 + 3] < 10);
+            assert!(pixels[(120 * 270 + 130) * 4 + 3] > 240);
+            let item = fs::read_to_string(module.join("Items/Raysium Knife.md")).unwrap();
+            assert!(item.contains("# Raysium Knife\n```statblock\nlayout: Plotweaver Item\n"));
+            assert!(item.contains("damage_die: 1d4\ndamage_type: keen\nrange: Melee"));
+            assert!(item.contains("expert_traits:\n- Offhand\n- Thrown [20/60]"));
+            assert!(!item.contains("aliases:"));
+            assert!(item.contains("description: This knife"));
+            assert_eq!(item.matches("\n- name: ").count(), 2);
+            assert!(item.contains("corresponding anti-Light."));
+            assert!(item.trim_end().ends_with("```"));
+            let blade = fs::read_to_string(module.join("Items/Taln’s Honorblade.md")).unwrap();
+            assert_eq!(blade.matches("\n- name: ").count(), 3);
+            assert!(blade.contains("unique_traits_note: If you lose your bond"));
+            let shackles = fs::read_to_string(module.join("Items/Aluminum Shackles.md")).unwrap();
+            assert!(shackles.contains("description:"));
+            assert!(!shackles.contains("unique_traits"));
             let report =
                 fs::read_to_string(root.join("target/test-reports/Stonewalkers.md")).unwrap();
             assert_eq!(report.matches("- chapter ").count(), 7);
@@ -168,10 +203,16 @@ fn local_books() {
             .unwrap();
             assert_eq!(img[16..24], [0, 0, 7, 128, 0, 0, 9, 178]);
         } else {
-            assert!(
-                root.join("target/test-books/The Cost of Redemption/The Cost of Redemption.md")
-                    .is_file()
-            )
+            let collection = root.join("target/test-books/Stormlight Scenarios");
+            let intro = fs::read_to_string(collection.join("Stormlight Scenarios.md")).unwrap();
+            assert!(intro.contains("\ntype: introduction\n"));
+            assert!(!intro.contains("\nmodule: "));
+            assert!(intro.contains("[[Stormlight Scenarios/The Cost of Redemption/The Cost of Redemption|"));
+            let adventure = collection.join("The Cost of Redemption");
+            let note = fs::read_to_string(adventure.join("The Cost of Redemption.md")).unwrap();
+            assert!(note.contains("[[Stormlight Scenarios/Stormlight Scenarios|"));
+            assert!(!note.contains("## Galleries"));
+            assert!(!adventure.join("Assets").exists());
         }
     }
 }

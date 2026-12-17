@@ -9,7 +9,7 @@ cargo build --release --locked --manifest-path tools/cosmere-extractor/Cargo.tom
 $extractor = '.\tools\cosmere-extractor\target\release\cosmere-extractor.exe'
 
 & $extractor statblocks --pdf 'sourcebooks/Stormlight World Guide.pdf'
-& $extractor module --pdf sourcebooks/Stonewalkers.pdf --extract-statblocks
+& $extractor module --pdf sourcebooks/Stonewalkers.pdf
 & $extractor module --pdf 'sourcebooks/Stormlight Scenarios.pdf'
 & $extractor validate --out-dir modules --strict
 ```
@@ -20,11 +20,13 @@ The default statblock format is `obsidian-inline`. Other formats are `obsidian-f
 
 ## Output
 
-Start with `modules/Stonewalkers/Stonewalkers.md`. Stormlight Scenarios produces a shared introduction and seven independently navigable adventures. By default put the contents of `modules/` at the vault root and the shared `statblocks/` folder alongside them. Configure a vault root to generate longer vault-relative links.
+Start with `modules/Stonewalkers/Stonewalkers.md`. For a collection, the book folder contains its introduction and a subfolder per adventure. For example, `modules/Stormlight Scenarios/Stormlight Scenarios.md` links to seven adventures. By default put the contents of `modules/` at the vault root and the shared `statblocks/` folder alongside them. Configure a vault root to generate longer vault-relative links.
 
-Generated paths are overwritten on every run. Store GM notes separately. Obsolete files remain on disk. Module extraction reads existing statblocks by default. Only `--extract-statblocks` writes them, using `--statblocks-dir` or the configured adversary folder.
+Generated paths are overwritten on every run. Store GM notes separately. Obsolete files remain on disk. Module extraction regenerates adversary statblocks by default for books with a known or configured adversary range. Use `--statblocks-dir` to choose a destination or `--no-statblocks` to reuse existing notes. The previous `--extract-statblocks` flag remains supported.
 
-Maps come from native PDF image streams. PNG encoding preserves decoded pixel dimensions without rendering a page or adding overlays. Original compression and markings remain. Review images before sharing them. See each module's Assets folder for galleries.
+Import the [Plotweaver Item layout](../statblock-layouts/Plotweaver-Item.json) into Fantasy Statblocks for item notes. The inline block includes the description and any named unique traits, along with their introductory and closing text. Missing prices and weights display as an em dash. Conditional fields appear only when supplied by the book.
+
+Illustrations with a PDF soft mask are exported as PNGs with the source transparency. Unmasked JPEG illustrations retain the original JPEG stream. Other supported images and maps use lossless PNGs at native dimensions. Review images before sharing them. A module gets galleries only for the asset types it contains. Modules without assets have no Assets folder.
 
 ## Profiles and overrides
 

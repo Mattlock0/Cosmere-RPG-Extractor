@@ -71,8 +71,12 @@ struct Module {
     profile: Option<String>,
     #[arg(long, conflicts_with = "pages")]
     chapter: Option<u32>,
-    #[arg(long)]
+    /// Explicitly request statblocks (already enabled for supported books).
+    #[arg(long, conflicts_with = "no_statblocks")]
     extract_statblocks: bool,
+    /// Reuse existing adversary notes instead of regenerating them.
+    #[arg(long, alias = "no-extract-statblocks")]
+    no_statblocks: bool,
     #[arg(long)]
     statblocks_dir: Option<PathBuf>,
     #[arg(long)]
@@ -135,17 +139,29 @@ fn run(m: Module) -> Result<()> {
         .or(s.references.get("adversaries").cloned())
         .unwrap_or_else(|| "statblocks".into());
     s.references.insert("adversaries".into(), stats_dir.clone());
-    if m.extract_statblocks {
-        stats(
-            &pdf,
-            if matches!(profile, "stonewalkers" | "stormlight-worldguide") {
-                profile
-            } else {
-                &id
-            },
-            &stats_dir,
-            Format::ObsidianInline,
-        )?
+    if !m.no_statblocks {
+        let spec = match s.adversaries.as_slice() {
+            [start, end] => Some(format!("{start}-{end}")),
+            [] => [profile, id.as_str()]
+                .into_iter()
+                .find(|v| matches!(*v, "stonewalkers" | "stormlight-worldguide"))
+                .map(str::to_owned),
+            pages => Some(
+                pages
+                    .iter()
+                    .map(u32::to_string)
+                    .collect::<Vec<_>>()
+                    .join(","),
+            ),
+        };
+        if let Some(spec) = spec {
+            stats(&pdf, &spec, &stats_dir, Format::ObsidianInline)?;
+        } else {
+            ensure!(
+                !m.extract_statblocks,
+                "No adversary pages configured for {profile}"
+            );
+        }
     }
     let selected = m
         .input
@@ -183,7 +199,7 @@ fn run(m: Module) -> Result<()> {
         .filter_map(|(_, lines)| lines.iter().find(|l| l.size == 23.))
         .map(|l| l.text.clone())
         .collect();
-    let mut roots = Vec::new();
+    let mut roots = BTreeSet::new();
     for pair in starts.windows(2) {
         let chunk = &pages[pair[0]..pair[1]];
         let title = if s.collection {
@@ -234,7 +250,7 @@ fn run(m: Module) -> Result<()> {
             }
         }
         if m.chapter.is_none() && selected.is_none() {
-            roots.push(out.join(safe(title)));
+            roots.insert(out.join(safe(if s.collection { &s.title } else { title })));
         }
     }
     ensure!(written > 0, "No matching chapter or pages");

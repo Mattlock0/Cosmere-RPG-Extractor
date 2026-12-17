@@ -39,13 +39,31 @@ fn pixels(s: &Stream) -> Result<(u32, u32, Vec<u8>)> {
     );
     Ok((width, height, data))
 }
+fn illustration_pixels(img: &Stream, mask: Option<&Stream>) -> Result<(u32, u32, Vec<u8>)> {
+    let (w, h, data) = pixels(img)?;
+    let Some(mask) = mask else { return Ok((w, h, data)) };
+    let (mw, mh, alpha) = pixels(mask)?;
+    ensure!(alpha.len() == (mw * mh) as usize, "Expected a grayscale soft mask");
+    let channels = data.len() / (w * h) as usize;
+    let mut output = Vec::with_capacity(data.len() + (w * h) as usize);
+    for (i, pixel) in data.chunks_exact(channels).enumerate() {
+        let x = (i % w as usize) * mw as usize / w as usize;
+        let y = (i / w as usize) * mh as usize / h as usize;
+        output.extend_from_slice(pixel);
+        output.push(alpha[y * mw as usize + x]);
+    }
+    Ok((w, h, output))
+}
+
 fn save(path: &Path, w: u32, h: u32, data: &[u8]) -> Result<()> {
     fs::create_dir_all(path.parent().unwrap())?;
     let mut e = png::Encoder::new(std::io::BufWriter::new(fs::File::create(path)?), w, h);
-    e.set_color(if data.len() == (w * h) as usize {
-        png::ColorType::Grayscale
-    } else {
-        png::ColorType::Rgb
+    e.set_color(match data.len() / (w * h) as usize {
+        1 => png::ColorType::Grayscale,
+        2 => png::ColorType::GrayscaleAlpha,
+        3 => png::ColorType::Rgb,
+        4 => png::ColorType::Rgba,
+        _ => anyhow::bail!("Invalid channel count"),
     });
     e.set_depth(png::BitDepth::Eight);
     e.set_compression(png::Compression::Fast);
@@ -76,7 +94,7 @@ pub fn export(
     selected: &[bool],
     warnings: &mut Vec<String>,
 ) -> Result<Vec<Asset>> {
-    let root = notes[0].path.split('/').next().unwrap().to_owned();
+    let root = module_dir(&notes[0].name, s);
     let mut result: Vec<Asset> = vec![];
     let mut seen = BTreeMap::<u64, usize>::new();
     for (p, lines) in pages {
@@ -183,22 +201,41 @@ pub fn export(
                 warnings.push(format!("PDF {p} no native image for {name}"));
                 continue;
             };
-            let (w, h, data) = match pixels(img) {
-                Ok(v) => v,
-                Err(e) => {
-                    warnings.push(format!("PDF {p} {name} image failed: {e}"));
-                    continue;
+            let mask = if kind == "Illustrations" {
+                img.dict().get::<Stream>(b"SMask".as_slice())
+            } else {
+                None
+            };
+            let jpeg = kind == "Illustrations" && mask.is_none()
+                && matches!(img.filters(), [hayro_syntax::Filter::DctDecode]);
+            let (w, h, data) = if jpeg {
+                let (w, h) = dims(img);
+                (w as u32, h as u32, img.raw_data().into_owned())
+            } else {
+                match illustration_pixels(img, mask.as_ref()) {
+                    Ok(v) => v,
+                    Err(e) => {
+                        warnings.push(format!("PDF {p} {name} image failed: {e}"));
+                        continue;
+                    }
                 }
             };
             let mut hash = DefaultHasher::new();
-            (w, h, &data).hash(&mut hash);
+            (jpeg, w, h, &data).hash(&mut hash);
             let key = hash.finish();
             let path = if let Some(old) = seen.get(&key) {
                 result[*old].pages.push(*p);
                 result[*old].path.clone()
             } else {
-                let path = format!("{root}/Assets/{kind}/{}.png", safe(&name));
-                save(&out.join(&path), w, h, &data)?;
+                let ext = if jpeg { "jpg" } else { "png" };
+                let path = format!("{root}/Assets/{kind}/{}.{ext}", safe(&name));
+                if jpeg {
+                    let file = out.join(&path);
+                    fs::create_dir_all(file.parent().unwrap())?;
+                    fs::write(file, &data)?;
+                } else {
+                    save(&out.join(&path), w, h, &data)?;
+                }
                 seen.insert(key, result.len());
                 path
             };

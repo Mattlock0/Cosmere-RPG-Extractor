@@ -1,0 +1,37 @@
+{
+    "name": "Plotweaver Item",
+    "blocks": [
+        {
+            "type": "javascript",
+            "id": "89d228718b63",
+            "conditioned": false,
+            "code": "{\nconst item = arguments[0];\nconst el = (parent, tag, cls, text) => {\n  const node = document.createElement(tag);\n  if (cls) node.className = cls;\n  if (text != null) node.textContent = text;\n  parent?.append(node);\n  return node;\n};\nconst root = el(null, \"div\", \"plotweaver-item\");\nel(root, \"style\", \"\", `\n.plotweaver-item {\n  --danger:#ad1313; --paper:#fff; --ink:#191b20; --navy:#1e3c60; --gold:#d2a550; --band:#d2a550; --cap:white;\n  background:var(--paper); color:var(--ink); font:normal 15px/1.42 \"Source Sans 3\",\"Segoe UI\",sans-serif;\n  text-align:left; overflow-wrap:anywhere; border:1px solid var(--gold);padding:.65em;\n}\n.theme-dark .plotweaver-item {\n  --danger:#ff9090; --paper:#0a141f; --ink:#edf1f6; --navy:#bad9ff; --gold:#dfb76c; --band:#dfb76c; --cap:#101d2c;\n}\n.plotweaver-item .pw-stats {break-inside:avoid;color:var(--navy)}\n.plotweaver-item .pw-title {font:bold small-caps 1.65em/1.1 \"Segoe UI\",sans-serif;letter-spacing:.02em;color:var(--navy)}\n.plotweaver-item .pw-meta {font-style:italic;color:var(--ink);margin:.12em 0 .35em}\n\n.plotweaver-item .pw-values {display:flex;flex-wrap:wrap;gap:1px;background:var(--gold);border:1px solid var(--gold);margin:.55em 0}\n.plotweaver-item .pw-field {flex:1 1 6em;text-align:center;background:var(--paper);color:var(--navy);padding-bottom:.25em}\n.plotweaver-item .pw-label {font-weight:700;font-variant:small-caps;letter-spacing:.035em;background:var(--band);color:var(--cap);margin-bottom:.18em;padding:.06em .3em}\n.plotweaver-item .pw-row {padding:.22em 0}\n.plotweaver-item .pw-row + .pw-row {border-top:1px solid var(--gold)}\n.plotweaver-item .pw-section {text-align:center;text-transform:uppercase;letter-spacing:.085em;font-size:.88em;font-weight:700;color:var(--navy);border-bottom:1px solid var(--gold);margin:.65em 0 .2em;padding-bottom:.15em;break-after:avoid}\n.plotweaver-item .pw-prose {white-space:pre-line;margin:.35em 0;orphans:2;widows:2}\n.plotweaver-item .pw-key {font-weight:700;color:var(--navy)}\n`);\nel(root,\"div\",\"pw-title\",item.name ?? \"Item\");\nif (item.category) el(root,\"div\",\"pw-meta\",item.category);\nconst values = el(root,\"div\",\"pw-values\");\nconst field = (label, value) => {\n  const cell = el(values,\"div\",\"pw-field\");\n  el(cell,\"div\",\"pw-label\",label);\n  el(cell,\"span\",\"\",value ?? \"—\");\n};\nfield(\"Weight\",item.weight);\nfield(\"Price\",item.price);\nif (item.deflect != null) field(\"Deflect\",item.deflect);\nconst row = (label, value) => {\n  const line = el(root,\"div\",\"pw-row\");\n  el(line,\"span\",\"pw-key\",label + \": \");\n  line.append(String(value));\n};\nconst list = value => Array.isArray(value) ? value.join(\", \") : value;\nif (item.skill) row(\"Skill\",item.skill);\nconst damage = [item.damage_die,item.damage_type].filter(Boolean).join(\" \");\nif (damage) row(\"Damage\",damage);\nif (item.range) row(\"Range\",item.range);\nrow(\"Traits\",list(item.traits) || \"—\");\nif (list(item.expert_traits)) row(\"Expert Traits\",list(item.expert_traits));\nif (item.description) {\n  el(root,\"div\",\"pw-section\",\"Description\");\n  el(root,\"div\",\"pw-prose\",item.description);\n}\nif (item.unique_traits?.length || item.unique_traits_intro || item.unique_traits_note) {\n  el(root,\"div\",\"pw-section\",\"Unique Traits\");\n  if (item.unique_traits_intro) el(root,\"div\",\"pw-prose\",item.unique_traits_intro);\n  for (const trait of item.unique_traits ?? []) {\n    const entry = el(root,\"div\",\"pw-prose\");\n    if (trait.name) el(entry,\"span\",\"pw-key\",trait.name + \". \");\n    entry.append(trait.desc ?? \"\");\n  }\n  if (item.unique_traits_note) el(root,\"div\",\"pw-prose\",item.unique_traits_note);\n}\nreturn root;\n}"
+        }
+    ],
+    "id": "58df173ed5ca",
+    "cssProperties": {
+        "primaryColor": "#1e3c60",
+        "ruleColor": "#d0a452",
+        "backgroundColor": "#ffffff",
+        "borderColor": "ruleColor",
+        "barColor": "ruleColor",
+        "barBorderColor": "primaryColor",
+        "obsidian": {
+            "backgroundColor": "#0a141f",
+            "primaryColor": "#ffffff",
+            "barBorderColor": "ruleColor",
+            "sectionHeadingBorderColor": "ruleColor"
+        },
+        "sectionHeadingBorderColor": "ruleColor",
+        "traitsNameFontStyle": "",
+        "propertyNameFontWeight": "bold",
+        "headingFont": "contentFont",
+        "sectionHeadingFont": "contentFont",
+        "sectionHeadingFontWeight": "bold",
+        "sectionHeadingFontSize": "18px"
+    },
+    "diceParsing": [],
+    "columnWidth": null,
+    "forceColumns": false,
+    "columns": 1
+}

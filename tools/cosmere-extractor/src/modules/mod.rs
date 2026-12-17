@@ -44,6 +44,7 @@ pub fn assets(pdf: &Pdf, n: u32) -> Vec<Stream<'_>> {
 }
 pub mod art;
 pub mod config;
+mod item;
 pub mod layout;
 pub mod obsidian;
 pub mod validate;
