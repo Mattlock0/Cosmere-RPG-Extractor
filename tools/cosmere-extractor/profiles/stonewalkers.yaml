@@ -9,6 +9,9 @@ items: 171
 characters: [15,16]
 minor: [17,18]
 tables: [17,18,19]
+table_columns:
+  7: [120, 182, 240, 366, 441]
+  21: [134, 341, 469]
 map_pages: [32,41,57,59,65]
 images:
   6: 'portrait:Svalka'

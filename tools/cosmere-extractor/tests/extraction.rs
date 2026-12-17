@@ -161,19 +161,70 @@ fn local_books() {
         assert!(r.status.success(), "{r:?}");
         if book == "Stonewalkers" {
             let module = root.join("target/test-books/Stonewalkers");
+            let intro = |name: &str| {
+                fs::read_to_string(module.join("00 - Introduction").join(name)).unwrap()
+            };
+            assert!(
+                intro("00 - Introduction.md")
+                    .contains("*[[Stonewalkers/Stonewalkers|Stonewalkers]]*")
+            );
+            if root.join("sourcebooks/Stormlight Handbook.pdf").exists() {
+                assert!(
+                    intro("01 - About This Book.md")
+                        .contains("*[[sourcebooks/Stormlight Handbook.pdf|Stormlight Handbook]]*")
+                );
+            }
+            let welcome = intro("02 - Welcome to Roshar.md");
+            assert!(intro("00 - Introduction.md")
+                .contains("![[Stonewalkers/00 - Introduction/02 - Welcome to Roshar]]"));
+            assert_eq!(welcome.matches("\n| ").count(), 12);
+            assert!(welcome.contains("| Jezrien | Windrunners | 1 | Adhesion, Gravitation |"));
+            assert!(!welcome.contains("Jezrien, Nale"));
+            assert!(welcome.contains("The Heralds are mythical religious figures"));
+            assert!(welcome.contains("\n\n**Bonding Spren and Radiant Powers.**"));
+            let running = intro("03 - Running the Adventure.md");
+            assert!(running.contains("> [!quote] Read Aloud\n> Text in a box"));
+            assert!(running.contains("in **bold**,"));
+            assert!(running.contains("in ***bold italics***,"));
+            let summary = intro("04 - Adventure Summary.md");
+            assert!(summary.contains("```mermaid\nflowchart TD"));
+            assert!(summary.contains("<i>For 1st-Level Characters</i>"));
+            assert!(
+                intro("05 - Notable Characters.md")
+                    .contains("![[Stonewalkers/Characters/Ylt the Truthwatcher]]")
+            );
+            assert_eq!(
+                intro("08 - Character Connections.md")
+                    .matches("\n| ")
+                    .count(),
+                8
+            );
+            let valley = fs::read_to_string(
+                module.join("04 - Into the Valley/04 - The Valley of the Nightwatcher.md"),
+            )
+            .unwrap();
+            assert!(valley.contains(&format!(
+                "- Event: Kaiana Aids Ylt{}",
+                "\n  - [ ] Complication".repeat(3)
+            )));
+            assert!(!valley.contains("Triggers when the final"));
             assert!(root.join("target/test-books/statblocks/Ylt.md").is_file());
-            let ylt = fs::read_to_string(module.join("Characters/Ylt the Truthwatcher.md")).unwrap();
+            let ylt =
+                fs::read_to_string(module.join("Characters/Ylt the Truthwatcher.md")).unwrap();
             assert!(ylt.contains("aliases: [\"Ylt\"]"));
-            assert!(ylt.contains("\n# Ylt the Truthwatcher\n![[Stonewalkers/Assets/Illustrations/Ylt.png]]"));
+            assert!(!ylt.contains("\n# Ylt the Truthwatcher\n"));
+            assert!(ylt.contains("![[Stonewalkers/Assets/Illustrations/Ylt.png]]"));
             let portrait = fs::read(module.join("Assets/Illustrations/Axies.png")).unwrap();
-            let mut decoder = png::Decoder::new(std::io::Cursor::new(portrait)).read_info().unwrap();
+            let mut decoder = png::Decoder::new(std::io::Cursor::new(portrait))
+                .read_info()
+                .unwrap();
             let mut pixels = vec![0; 270 * 307 * 4];
             let frame = decoder.next_frame(&mut pixels).unwrap();
             assert_eq!(frame.color_type, png::ColorType::Rgba);
             assert!(pixels[(16 * 270 + 232) * 4 + 3] < 10);
             assert!(pixels[(120 * 270 + 130) * 4 + 3] > 240);
             let item = fs::read_to_string(module.join("Items/Raysium Knife.md")).unwrap();
-            assert!(item.contains("# Raysium Knife\n```statblock\nlayout: Plotweaver Item\n"));
+            assert!(item.contains("---\n```statblock\nlayout: Plotweaver Item\n"));
             assert!(item.contains("damage_die: 1d4\ndamage_type: keen\nrange: Melee"));
             assert!(item.contains("expert_traits:\n- Offhand\n- Thrown [20/60]"));
             assert!(!item.contains("aliases:"));
@@ -207,7 +258,11 @@ fn local_books() {
             let intro = fs::read_to_string(collection.join("Stormlight Scenarios.md")).unwrap();
             assert!(intro.contains("\ntype: introduction\n"));
             assert!(!intro.contains("\nmodule: "));
-            assert!(intro.contains("[[Stormlight Scenarios/The Cost of Redemption/The Cost of Redemption|"));
+            assert!(
+                intro.contains(
+                    "[[Stormlight Scenarios/The Cost of Redemption/The Cost of Redemption|"
+                )
+            );
             let adventure = collection.join("The Cost of Redemption");
             let note = fs::read_to_string(adventure.join("The Cost of Redemption.md")).unwrap();
             assert!(note.contains("[[Stormlight Scenarios/Stormlight Scenarios|"));

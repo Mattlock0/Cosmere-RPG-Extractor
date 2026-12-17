@@ -70,6 +70,9 @@ impl Note {
         }
     }
     pub fn heading(&mut self, t: &str, depth: usize) {
+        if t.eq_ignore_ascii_case(&self.name) {
+            return;
+        }
         self.heads.push(t.into());
         self.body
             .push_str(&format!("\n\n{} {t}\n\n", "#".repeat(depth)));
@@ -86,6 +89,263 @@ pub fn normalize(t: &str) -> String {
         .replace("ﬁ", "fi")
         .replace("ﬂ", "fl")
 }
+// Combine wrapped cells by baseline, using glyph positions for adjacent
+// columns that the PDF text reader emitted as a single line.
+fn wide_table(lines: &mut Vec<Line>, boundaries: &[f64]) {
+    let mut cells: Vec<String> = vec![String::new(); boundaries.len() + 1];
+    let mut first: Option<Line> = None;
+    let mut previous = 0.;
+    let mut rows = vec![];
+    let flush = |mut line: Line, cells: &mut [String]| {
+        line.text = cells.join(" | ");
+        cells.fill(String::new());
+        line
+    };
+    for line in lines.drain(..) {
+        if (line.size != 8.5 || line.y - previous > 13.5)
+            && let Some(start) = first.take()
+        {
+            rows.push(flush(start, &mut cells));
+        }
+        if line.size != 8.5 {
+            rows.push(line);
+            continue;
+        }
+        previous = line.y;
+        let mut col = boundaries.partition_point(|x| *x <= line.x);
+        let mut start = 0;
+        let mut add = |col: usize, part: &str| {
+            let part = normalize(part);
+            let cell = &mut cells[col];
+            if !cell.is_empty() && !cell.ends_with('-') {
+                cell.push(' ');
+            }
+            cell.push_str(&part);
+        };
+        for &(offset, x) in &line.cells {
+            if col < boundaries.len() && x >= boundaries[col] && offset > start {
+                add(col, &line.text[start..offset]);
+                start = offset;
+                col += 1;
+            }
+        }
+        add(col, &line.text[start..]);
+        first.get_or_insert(line);
+    }
+    if let Some(start) = first {
+        rows.push(flush(start, &mut cells));
+    }
+    *lines = rows;
+}
+
+fn styled(line: &Line) -> String {
+    let mut result = String::new();
+    for (i, (start, font)) in line.fonts.iter().enumerate() {
+        let end = line.fonts.get(i + 1).map_or(line.text.len(), |r| r.0);
+        let part = &line.text[*start..end];
+        let marker = match (font.contains("Bold"), font.contains("Italic")) {
+            (true, true) => "***",
+            (true, false) => "**",
+            (false, true) => "*",
+            _ => "",
+        };
+        let word = part.trim();
+        if marker.is_empty() || !word.contains(char::is_alphanumeric) {
+            result.push_str(part);
+        } else {
+            let from = part.len() - part.trim_start().len();
+            result.push_str(&part[..from]);
+            result.push_str(marker);
+            result.push_str(word);
+            result.push_str(marker);
+            result.push_str(&part[from + word.len()..]);
+        }
+    }
+    result
+}
+
+fn event_cards(lines: &mut Vec<Line>) {
+    while let Some(start) = lines.iter().position(|l| l.text == "EVENT") {
+        let Some(end) = (start + 1..lines.len())
+            .take(15)
+            .find(|&i| lines[i].text.starts_with('©'))
+        else {
+            break;
+        };
+        let card = &lines[start..=end];
+        let Some(trigger) = card.iter().find(|l| l.text.starts_with("Triggers when")) else {
+            break;
+        };
+        let slot = if trigger.text.contains("Opportunity") {
+            "Opportunity"
+        } else {
+            "Complication"
+        };
+        let Some(title) = card.iter().find(|l| (18.0..30.0).contains(&l.size)) else {
+            break;
+        };
+        let mut count = card
+            .iter()
+            .filter(|l| matches!(l.text.as_str(), "C" | "O"))
+            .count();
+        // Some cards use drawn slots. The adjoining rules give their count.
+        if count == 0 {
+            let prose = lines[..start]
+                .iter()
+                .rev()
+                .take(8)
+                .map(|l| l.text.as_str())
+                .collect::<Vec<_>>();
+            let text = prose.into_iter().rev().collect::<Vec<_>>().join(" ");
+            for (i, word) in ["one", "two", "three", "four", "five", "six"]
+                .iter()
+                .enumerate()
+            {
+                if text.contains(&format!("{word} slot"))
+                    || text.contains(&format!("{} slot", i + 1))
+                {
+                    count = i + 1;
+                }
+            }
+        }
+        if count == 0 {
+            break;
+        }
+        let text = format!(
+            "- Event: {}{}",
+            title.text,
+            format!("\n  - [ ] {slot}").repeat(count)
+        );
+        lines.splice(
+            start..=end,
+            [Line {
+                text,
+                block: true,
+                ..Default::default()
+            }],
+        );
+    }
+}
+
+fn chapter_flowchart(lines: &mut Vec<Line>) {
+    let Some(start) = lines.iter().position(|l| l.text.ends_with("Flowchart")) else {
+        return;
+    };
+    if lines[start].text == "Eighty’s War Flowchart" {
+        battle_flowchart(lines, start);
+        return;
+    }
+    let mut nodes = Vec::new();
+    let mut cursor = start + 1;
+    while cursor < lines.len() && lines[cursor].text.starts_with("Chapter ") {
+        let heading = &lines[cursor].text;
+        cursor += 1;
+        let mut parts = Vec::new();
+        while cursor < lines.len() && lines[cursor].size == 9.5 {
+            let text = lines[cursor].text.trim_matches('*');
+            if text.starts_with("For ") && text.ends_with(" Characters") {
+                parts.push(format!("<i>{text}</i>"));
+            } else if let Some(last) = parts.last_mut().filter(|p| p.ends_with('-')) {
+                last.pop();
+                last.push_str(text);
+            } else {
+                parts.push(text.to_owned());
+            }
+            cursor += 1;
+        }
+        nodes.push(format!("<b>{heading}</b><br/>{}", parts.join("<br/>")).replace('"', "#quot;"));
+    }
+    if nodes.len() < 2 {
+        return;
+    }
+    let mut text = String::from("```mermaid\nflowchart TD\n");
+    for (i, label) in nodes.iter().enumerate() {
+        text.push_str(&format!("  C{i}[\"{label}\"]\n"));
+        if i > 0 {
+            text.push_str(&format!("  C{} --> C{i}\n", i - 1));
+        }
+    }
+    text.push_str("```");
+    lines.splice(
+        start + 1..cursor,
+        [Line {
+            text,
+            block: true,
+            ..Default::default()
+        }],
+    );
+}
+
+// The two routes in this diagram reconnect at the gate and the final scene.
+// The arrows are vector paths, so keep their topology separate from the PDF text.
+fn battle_flowchart(lines: &mut Vec<Line>, start: usize) {
+    let mut end = start + 1;
+    let mut groups = Vec::<Vec<String>>::new();
+    let mut choice = None;
+    let mut previous = 0.;
+    while let Some(line) = lines.get(end) {
+        if !(8.4..=12.1).contains(&line.size) || line.x > 306. {
+            break;
+        }
+        end += 1;
+        if line.size == 12. {
+            continue;
+        }
+        if line.text == "Choice" {
+            choice = Some(line.text.clone());
+            continue;
+        }
+        if line.y - previous > 14. {
+            groups.push(Vec::new());
+        }
+        previous = line.y;
+        groups.last_mut().unwrap().push(line.text.clone());
+    }
+    let Some(choice) = choice else { return };
+    if groups.len() != 7 || groups[2].len() != 4 {
+        return;
+    }
+    let gate = groups.remove(2);
+    groups.insert(3, vec![choice]);
+    let mut chart = String::from("```mermaid\nflowchart TD\n");
+    for (i, node) in groups.iter().enumerate() {
+        let label = node.join("<br/>").replace('"', "#quot;");
+        if i == 3 {
+            chart.push_str(&format!("  N{i}{{\"{label}\"}}\n"));
+        } else {
+            chart.push_str(&format!("  N{i}[\"{label}\"]\n"));
+        }
+    }
+    chart.push_str(&format!(
+        "  H[\"{} {}\"]\n  F[\"{} {}\"]\n",
+        gate[0], gate[2], gate[1], gate[3]
+    ));
+    chart.push_str(
+        "  N0 -->|Action| N1
+  N0 -->|Inaction| N6
+  N1 -->|Failure| H
+  N1 -->|Success| F
+  H --> N2
+  N2 -->|Success| F
+  N2 -->|Failure| N6
+  F --> N3
+  N3 --> N4
+  N3 --> N5
+  N4 -->|Failure| N5
+  N4 -->|Success| N6
+  N5 --> N6
+```",
+    );
+    lines.splice(
+        start + 1..end,
+        [Line {
+            text: chart,
+            block: true,
+            ..Default::default()
+        }],
+    );
+}
+
 pub fn order(
     lines: &mut Vec<Line>,
     p: u32,
@@ -102,7 +362,25 @@ pub fn order(
             && l.x > 0.
             && !l.text.trim().is_empty()
     });
+    lines.retain(|l| {
+        !l.fonts.first().is_some_and(|(_, font)| {
+            font == "EmilyAustin"
+                || (l.size == 12. && font == "LaskiSans-SemiBold" && !CAPTION.is_match(&l.text))
+        })
+    });
+    if let Some(bounds) = s.table_columns.get(&p) {
+        lines.sort_by_key(|l| (l.y.round() as i32, l.x as i32));
+        wide_table(lines, bounds);
+    }
     for l in lines.iter_mut() {
+        l.paragraph = l.text.starts_with(' ');
+        if l.size == 9.5
+            && !l.fonts.is_empty()
+            && p != s.items
+            && !(s.adversaries.len() == 2 && (s.adversaries[0]..=s.adversaries[1]).contains(&p))
+        {
+            l.text = styled(l);
+        }
         l.text = normalize(&l.text);
         if let Some(fixes) = s.corrections.get(&p) {
             for (k, v) in fixes {
@@ -135,7 +413,7 @@ pub fn order(
             }
         }
     }
-    let full = s.tables.contains(&p);
+    let full = s.tables.contains(&p) || s.table_columns.contains_key(&p);
     lines.sort_by_key(|l| {
         (
             if l.size == 23. {
@@ -169,10 +447,14 @@ pub fn order(
     if s.minor.contains(&p) {
         minor_rows(lines);
     }
+    event_cards(lines);
+    chapter_flowchart(lines);
     let mut merged: Vec<Line> = vec![];
     for l in lines.drain(..) {
         if let Some(last) = merged.last_mut() {
-            if (last.y - l.y).abs() < 1.5
+            if !last.block
+                && !l.block
+                && (last.y - l.y).abs() < 1.5
                 && last.size == l.size
                 && l.x > last.x
                 && (full || l.size == 8.5 || l.x - last.end < 22.)
@@ -306,6 +588,11 @@ struct Flow {
 impl Flow {
     fn push(&mut self, n: &mut Note, l: &Line) {
         let t = &l.text;
+        if l.block {
+            n.body.push_str(&format!("\n\n{t}\n\n"));
+            *self = Self::default();
+            return;
+        }
         let gap = l.y - self.y;
         let indent = l.x - self.x;
         let body = &mut n.body;
@@ -347,8 +634,21 @@ impl Flow {
             self.side = false;
             self.bullet = false
         }
-        let new_para = gap > 17.
-            || (indent > 5. && !self.bullet && !self.side && gap > 10.)
+        // A hanging indent moves the second line right, while the next entry
+        // returns to the left margin. A page break can also split a sentence.
+        let sentence_end = body
+            .trim_end_matches(['*', '”', '’', '"', ')', ']'])
+            .ends_with(['.', '!', '?', ':', '…']);
+        let new_para = sentence_end
+            && (l.paragraph
+                || gap >= 17.
+                || gap < 0.
+                || (indent.abs() > 5.
+                    && !self.bullet
+                    && !self.side
+                    && gap > 10.
+                    && t.starts_with("**"))
+                || (indent > 5. && !self.bullet && !self.side && gap > 10.))
             || (self.side && t.split_once(':').is_some_and(|(a, _)| a.len() < 22));
         if self.bullet && indent < -5.0 && !t.starts_with('◆') {
             self.bullet = false;
@@ -395,11 +695,12 @@ impl Flow {
                 .next_back()
                 .unwrap_or_default()
                 .to_lowercase();
-            if read.ends_with(':')
-                && read
-                    .rsplit('\n')
-                    .next()
-                    .is_some_and(|v| v.contains("read") || v.contains("aloud"))
+            if t.starts_with("Text in a box like this is meant to be read aloud")
+                || read.ends_with(':')
+                    && read
+                        .rsplit('\n')
+                        .next()
+                        .is_some_and(|v| v.contains("read") || v.contains("aloud"))
             {
                 self.quote = true;
                 body.push_str("\n\n> [!quote] Read Aloud\n> ");
@@ -409,6 +710,21 @@ impl Flow {
                 } else {
                     "\n\n"
                 })
+            } else if body.ends_with('*')
+                && t.starts_with('*')
+                && body.chars().rev().take_while(|c| *c == '*').count()
+                    == t.chars().take_while(|c| *c == '*').count()
+            {
+                body.truncate(body.trim_end_matches('*').len());
+                if body.ends_with('-') {
+                    body.pop();
+                } else {
+                    body.push(' ');
+                }
+                body.push_str(t.trim_start_matches('*'));
+                self.y = l.y;
+                self.x = l.x;
+                return;
             } else if body.ends_with('-') && t.starts_with(char::is_lowercase) {
                 body.pop();
             } else if !body.ends_with(char::is_whitespace) {
@@ -448,7 +764,11 @@ pub fn build(title: &str, pages: &[(u32, Vec<Line>)], s: &Settings) -> Vec<Note>
     let introduction = s.collection && title == s.title;
     let mut notes = vec![Note::new(
         title,
-        if introduction { "introduction" } else { "module" },
+        if introduction {
+            "introduction"
+        } else {
+            "module"
+        },
         format!("{root}/{}", safe(title)),
         0,
         0,
@@ -579,6 +899,16 @@ pub fn build(title: &str, pages: &[(u32, Vec<Line>)], s: &Settings) -> Vec<Note>
                     n.num = count;
                     if notes[parent].kind == "introduction" {
                         n.kind = "section"
+                    }
+                }
+                if kind == "character" {
+                    let ancestor = if notes[current].kind == "character" {
+                        notes[current].parent
+                    } else {
+                        current
+                    };
+                    if matches!(notes[ancestor].kind, "section" | "scene") {
+                        n.parent = ancestor;
                     }
                 }
                 if kind == "minor" {

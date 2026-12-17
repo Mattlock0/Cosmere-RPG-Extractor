@@ -9,6 +9,10 @@ pub struct Line {
     pub size: f64,
     pub end: f64,
     pub text: String,
+    pub fonts: Vec<(usize, String)>,
+    pub paragraph: bool,
+    pub cells: Vec<(usize, f64)>,
+    pub block: bool,
 }
 pub fn images<'a>(d: Dict<'a>, out: &mut Vec<Stream<'a>>, depth: u8) {
     if depth > 6 {

@@ -20,6 +20,8 @@ The default statblock format is `obsidian-inline`. Other formats are `obsidian-f
 
 ## Output
 
+Run from the directory containing `sourcebooks/` and include that folder in the vault for PDF references. Italic book titles link to available books or module notes. Bold adversaries and bold italic items use matching statblocks, with Handbook page references for configured equipment without a note. Stonewalkers uses book-specific table columns and Mermaid diagrams for the chapter overview and the battle. Event cards become checklists.
+
 Start with `modules/Stonewalkers/Stonewalkers.md`. For a collection, the book folder contains its introduction and a subfolder per adventure. For example, `modules/Stormlight Scenarios/Stormlight Scenarios.md` links to seven adventures. By default put the contents of `modules/` at the vault root and the shared `statblocks/` folder alongside them. Configure a vault root to generate longer vault-relative links.
 
 Generated paths are overwritten on every run. Store GM notes separately. Obsolete files remain on disk. Module extraction regenerates adversary statblocks by default for books with a known or configured adversary range. Use `--statblocks-dir` to choose a destination or `--no-statblocks` to reuse existing notes. The previous `--extract-statblocks` flag remains supported.

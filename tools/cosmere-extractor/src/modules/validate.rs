@@ -41,7 +41,7 @@ pub fn validate(root: &Path, vault: &Path) -> Result<Vec<String>> {
             let local = root.parent().unwrap_or(root);
             let mut path = file.clone();
             if !name.is_empty() {
-                let dest = if image {
+                let dest = if image || name.ends_with(".pdf") {
                     name.into()
                 } else {
                     format!("{name}.md")
@@ -57,6 +57,7 @@ pub fn validate(root: &Path, vault: &Path) -> Result<Vec<String>> {
                 path = p;
             }
             if !h.is_empty()
+                && !(name.ends_with(".pdf") && h.starts_with("page="))
                 && seen.insert((path.clone(), h.to_owned()))
                 && !fs::read_to_string(&path)?
                     .lines()

@@ -4,6 +4,9 @@ expected_pages: 27
 start: 4
 end: 26
 collection: true
+aliases:
+  Skybreaker, Fourth Ideal: Skybreaker of the Fourth Ideal
+  Skybreakers, Second Ideal: Skybreaker of the Second Ideal
 corrections:
   9:
     'Su nmlst Httco': Scenario Hooks

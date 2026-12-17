@@ -54,10 +54,8 @@ fn compact_headings(body: &str) -> String {
             continue;
         }
         let heading = line.starts_with('#') && line.trim_start_matches('#').starts_with(' ');
-        if !heading && !previous_heading {
-            for _ in 0..blanks {
-                result.push('\n');
-            }
+        if !heading && !previous_heading && blanks > 0 {
+            result.push('\n');
         }
         blanks = 0;
         result.push_str(line);
@@ -115,7 +113,15 @@ fn meta(n: &Note, title: &str, s: &Settings) -> String {
     if n.num > 0 {
         a += &format!("scene: {}\n", n.num)
     }
-    a + &format!("---\n\n# {}\n\n", n.name)
+    a += "---\n";
+    if n.path
+        .rsplit('/')
+        .next()
+        .is_none_or(|file| key(file) != key(&n.name))
+    {
+        a += &format!("# {}\n\n", n.name);
+    }
+    a
 }
 
 #[test]
@@ -198,10 +204,27 @@ pub fn render(
     ext.extend(stats.clone());
     ext.extend(items.clone());
     let root = module_dir(&notes[0].name, s);
-    let galleries: Vec<_> = ["Maps", "Handouts", "Illustrations"].into_iter()
+    let galleries: Vec<_> = ["Maps", "Handouts", "Illustrations"]
+        .into_iter()
         .filter(|kind| art.iter().any(|asset| asset.kind == *kind))
         .collect();
     let mut targets = ext;
+    let mut terms = Index::new();
+    if let Ok(books) = fs::read_dir("sourcebooks") {
+        for entry in books.flatten() {
+            let file = entry.path();
+            if file.extension().is_some_and(|ext| ext == "pdf") {
+                terms.insert(
+                    key(&file.file_stem().unwrap().to_string_lossy()),
+                    format!("sourcebooks/{}", entry.file_name().to_string_lossy()),
+                );
+            }
+        }
+    }
+    terms.insert(key(&notes[0].name), prefix.clone() + &notes[0].path);
+    if s.collection {
+        terms.insert(key(&s.title), format!("{prefix}{0}/{0}", safe(&s.title)));
+    }
     let mut local = BTreeMap::<String, Vec<(usize, String)>>::new();
     let mut paths = BTreeSet::new();
     let mut scenes = vec![];
@@ -220,6 +243,9 @@ pub fn render(
         }
         if matches!(n.kind, "character" | "item") {
             targets.insert(key(&n.name), dest.clone());
+            if n.kind == "item" {
+                items.insert(key(&n.name), dest.clone());
+            }
         }
         local
             .entry(key(&n.name))
@@ -239,6 +265,16 @@ pub fn render(
         }
     }
     let mut actors = stats.clone();
+    if let Some(book) = terms.get("stormlight handbook") {
+        actors
+            .entry("horse".into())
+            .or_insert_with(|| format!("{book}#page=374"));
+    }
+    for (name, path) in &stats {
+        actors
+            .entry(format!("{name}s"))
+            .or_insert_with(|| path.clone());
+    }
     for (a, b) in &s.aliases {
         if let Some(v) = targets
             .get(&key(a))
@@ -274,6 +310,8 @@ pub fn render(
     let mut keys: Vec<_> = targets
         .keys()
         .chain(local.keys())
+        .chain(terms.keys())
+        .chain(actors.keys())
         .filter(|k| k.len() > 2)
         .map(|k| regex::escape(k).replace("'", "['’]"))
         .collect();
@@ -286,22 +324,42 @@ pub fn render(
     let navlink = |i: usize| link(&(prefix.clone() + &notes[i].path), &notes[i].name);
     let mut backlinks = BTreeMap::<String, BTreeSet<String>>::new();
     let chapter_ref = Regex::new(r"(?i)^.{0,28}?chapter (\d+)\b")?;
+    let special_item = Regex::new(r"\*\*\*([^*\[\]\n]+)\*\*\*")?;
     let mut rendered = vec![String::new(); notes.len()];
     for (i, n) in notes.iter().enumerate() {
         let mut adversaries = BTreeMap::new();
         let mut chars = BTreeMap::new();
         let mut text = String::new();
-        for line in n.body.lines() {
-            if line.starts_with('#') || line.starts_with("> [!") {
+        let mut fenced = false;
+        let body = n.body.replace(
+            "**Skybreaker**, **Fourth Ideal**",
+            "**Skybreaker, Fourth Ideal**",
+        );
+        for line in body.lines() {
+            if line.starts_with("```") {
+                fenced = !fenced;
+            }
+            if fenced
+                || line.starts_with("```")
+                || line.starts_with('#')
+                || line.starts_with("> [!")
+                || line.starts_with("- Event: ")
+            {
                 text += line;
                 text.push('\n');
                 continue;
             }
             let table = line.starts_with('|');
+            let line_start = text.len();
             let mut last = 0;
             for m in re.find_iter(line) {
                 let label = m.as_str();
                 let k = key(label);
+                let emphasis = line[..m.start()]
+                    .chars()
+                    .rev()
+                    .take_while(|c| *c == '*')
+                    .count();
                 let path = if let Some(c) = MAP.captures(label) {
                     let v = art
                         .iter()
@@ -313,10 +371,21 @@ pub fn render(
                     v
                 } else {
                     let is_ref = line[..m.start()].ends_with(['“', '"'])
+                        || emphasis == 1
                         || k.starts_with("chapter ")
                         || n.kind == "appendix"
                         || line[..m.start()].to_lowercase().ends_with("see ");
                     let mut path = targets.get(&k).cloned();
+                    if emphasis == 1
+                        && let Some(term) = terms.get(&k)
+                    {
+                        path = Some(term.clone());
+                    }
+                    if emphasis == 3
+                        && let Some(item) = items.get(&k)
+                    {
+                        path = Some(item.clone());
+                    }
                     if n.kind == "appendix"
                         && path.is_none()
                         && !line[..m.start()].ends_with(['“', '"'])
@@ -360,13 +429,21 @@ pub fn render(
                             warn.push(format!("{} ambiguous {label}", n.name))
                         }
                     }
-                    if let Some(stat) = actors.get(&k) {
-                        adversaries
-                            .insert(stat.clone(), stat.rsplit('/').next().unwrap().to_owned());
-                        if line[m.end()..]
-                            .trim_start()
-                            .to_lowercase()
-                            .starts_with("statblock")
+                    if let Some(stat) = actors
+                        .get(&k)
+                        .filter(|_| emphasis == 2 || targets.contains_key(&k))
+                    {
+                        let display = if stat.contains(".pdf#page=") {
+                            label
+                        } else {
+                            stat.rsplit('/').next().unwrap()
+                        };
+                        adversaries.insert(stat.clone(), display.to_owned());
+                        if emphasis == 2
+                            || line[m.end()..]
+                                .trim_start()
+                                .to_lowercase()
+                                .starts_with("statblock")
                         {
                             path = Some(stat.clone())
                         }
@@ -390,6 +467,23 @@ pub fn render(
                 }
             }
             text += &line[last..];
+            if line.contains("***")
+                && let Some(book) = terms.get("stormlight handbook")
+            {
+                let rendered = special_item
+                    .replace_all(&text[line_start..], |c: &regex::Captures| {
+                        let label = &c[1];
+                        if let Some(page) = s.handbook_items.get(&key(label)) {
+                            let sep = if table { "\\|" } else { "|" };
+                            format!("***[[{book}#page={page}{sep}{label}]]***")
+                        } else {
+                            c[0].to_owned()
+                        }
+                    })
+                    .into_owned();
+                text.truncate(line_start);
+                text += &rendered;
+            }
             text.push('\n');
         }
         let mut content = meta(n, &notes[0].name, s);
@@ -464,7 +558,15 @@ pub fn render(
         {
             content += &format!("## Statistics\n\n![[{stat}]]\n\n")
         }
-        if i == 0 || notes.iter().any(|child| child.parent == i) {
+        if i != 0 && matches!(n.kind, "introduction" | "chapter" | "section" | "scene") {
+            // Minor characters are already present in the introductory table.
+            for child in notes.iter().filter(|c| c.parent == i) {
+                if n.kind == "introduction" && child.kind == "character" {
+                    continue;
+                }
+                content += &format!("![[{prefix}{}]]\n\n", child.path);
+            }
+        } else if i == 0 || notes.iter().any(|child| child.parent == i) {
             content += "## Index\n\n";
             for (j, child) in notes.iter().enumerate().skip(1) {
                 if i != 0 && child.parent != i {
@@ -532,7 +634,7 @@ pub fn render(
     }
     if sel.iter().all(|v| *v) {
         for k in galleries {
-            let mut gallery = format!("---\ntype: gallery\ntitle: {k}\n---\n\n# {k}\n");
+            let mut gallery = format!("---\ntype: gallery\ntitle: {k}\n---\n");
             for a in art.iter().filter(|a| a.kind == k) {
                 gallery += &format!(
                     "\n## {}\n\n![[{prefix}{}|500]]\n\nSource pages {}\n\n",

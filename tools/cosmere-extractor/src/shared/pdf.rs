@@ -16,6 +16,8 @@ struct ExtendedPlainTextOutput<'a> {
     first_char: bool,
     flip_ctm: Transform,
     pending_icons: String,
+    fonts: std::vec::IntoIter<String>,
+    font: String,
 }
 
 impl OutputDev for ExtendedPlainTextOutput<'_> {
@@ -57,9 +59,16 @@ impl OutputDev for ExtendedPlainTextOutput<'_> {
                     size,
                     end: x,
                     text: String::new(),
+                    ..Default::default()
                 });
             }
             let l = ls.last_mut().unwrap();
+            if size == 8.5 {
+                l.cells.push((l.text.len(), x));
+            }
+            if l.fonts.last().is_none_or(|(_, name)| name != &self.font) {
+                l.fonts.push((l.text.len(), self.font.clone()));
+            }
             if x - l.end > size * 0.15 && !l.text.ends_with(" ") {
                 l.text.push(' ');
             }
@@ -112,6 +121,7 @@ impl OutputDev for ExtendedPlainTextOutput<'_> {
     }
 
     fn begin_word(&mut self) -> Result<(), OutputError> {
+        self.font = self.fonts.next().unwrap_or_default();
         self.first_char = true;
         Ok(())
     }
@@ -152,12 +162,14 @@ impl OutputDev for ExtendedPlainTextOutput<'_> {
                     end: pos.m31,
                     size: -1.,
                     text: icon.into(),
+                    ..Default::default()
                 });
             } else {
                 self.pending_icons.push_str(icon);
             }
         }
-        self.begin_word()
+        self.first_char = true;
+        Ok(())
     }
 }
 
@@ -167,6 +179,8 @@ pub fn page_text(pdf: &Pdf, page_num: u32) -> Result<String, OutputError> {
         let mut output = ExtendedPlainTextOutput {
             writer: &mut s,
             lines: None,
+            fonts: Default::default(),
+            font: String::new(),
             last_end: 100000.,
             first_char: false,
             last_y: 0.,
@@ -198,12 +212,92 @@ fn extractor(pdf: Vec<u8>) -> impl Fn(u32) -> (u32, String) {
     move |p| (p, page_text(&pdf, p).unwrap())
 }
 
+// OutputDev gives us one begin_word per PDF string, but no font argument.
+// Walk the same text operators in drawing order, including nested forms.
+fn collect_fonts<'a>(
+    content: &[u8],
+    resources: &hayro_syntax::page::Resources<'a>,
+    depth: usize,
+    out: &mut Vec<String>,
+) {
+    use hayro_syntax::{
+        content::UntypedIter,
+        object::{Dict, Name, Object, Stream},
+        page::Resources,
+    };
+    if depth > 12 {
+        return;
+    }
+    let mut font = String::new();
+    let mut stack = Vec::new();
+    for ins in UntypedIter::new(content) {
+        match &ins.operator[..] {
+            b"q" => stack.push(font.clone()),
+            b"Q" => font = stack.pop().unwrap_or_default(),
+            b"Tf" => {
+                font = ins
+                    .operands()
+                    .next()
+                    .and_then(Object::into_name)
+                    .and_then(|v| resources.get_font(Name::new(&v)))
+                    .and_then(|d: Dict| d.get::<Name>(b"BaseFont".as_slice()))
+                    .map(|n| {
+                        String::from_utf8_lossy(&n)
+                            .rsplit('+')
+                            .next()
+                            .unwrap()
+                            .to_owned()
+                    })
+                    .unwrap_or_default();
+            }
+            b"Tj" => out.push(font.clone()),
+            b"TJ" => {
+                if let Some(Object::Array(a)) = ins.operands().next() {
+                    for entry in a.iter::<Object>() {
+                        if matches!(entry, Object::String(_)) {
+                            out.push(font.clone());
+                        }
+                    }
+                }
+            }
+            b"Do" => {
+                let Some(x): Option<Stream> = ins
+                    .operands()
+                    .next()
+                    .and_then(Object::into_name)
+                    .and_then(|v| resources.get_x_object(Name::new(&v)))
+                else {
+                    continue;
+                };
+                if x.dict().get::<Name>(b"Subtype".as_slice()).as_deref() == Some(b"Form")
+                    && let Ok(bytes) = x.decoded()
+                {
+                    let sub = x
+                        .dict()
+                        .get::<Dict>(b"Resources".as_slice())
+                        .map(|d| Resources::from_parent(d, resources.clone()));
+                    collect_fonts(&bytes, sub.as_ref().unwrap_or(resources), depth + 1, out);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
 pub fn lines(pdf: &Pdf, n: u32) -> Result<Vec<crate::modules::Line>, OutputError> {
+    let mut fonts = vec![];
+    if let Some(page) = pdf.pages().get(n.wrapping_sub(1) as usize)
+        && let Some(content) = page.page_stream()
+    {
+        collect_fonts(content, page.resources(), 0, &mut fonts);
+    }
     let mut ls = vec![];
     let mut s = String::new();
     let mut out = ExtendedPlainTextOutput {
         writer: &mut s,
         lines: Some(&mut ls),
+        fonts: fonts.into_iter(),
+        font: String::new(),
         last_end: 0.,
         last_y: 0.,
         first_char: false,
@@ -212,6 +306,12 @@ pub fn lines(pdf: &Pdf, n: u32) -> Result<Vec<crate::modules::Line>, OutputError
     };
     pdf_extract::output_doc_page(pdf, &mut out, n)?;
 
+    // If the page used unsupported drawing operators, avoid guessing its styles.
+    if !out.fonts.as_slice().is_empty() {
+        for line in &mut ls {
+            line.fonts.clear();
+        }
+    }
     // Table result icons are drawn independently of the text, sometimes after the whole table.
     let icons: Vec<_> = ls.iter().filter(|l| l.size < 0.).cloned().collect();
     ls.retain(|l| l.size >= 0.);

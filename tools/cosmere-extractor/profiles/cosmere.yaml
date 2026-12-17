@@ -1,4 +1,22 @@
 columns: 2
+# Physical PDF pages for rules without a standalone item note.
+handbook_items:
+  javelin: 250
+  shortspear: 250
+  sidesword: 250
+  longspear: 251
+  longbow: 251
+  shardblade: 253
+  alcohol (auburn wine): 261
+  anesthetic: 261
+  flint and steel: 261
+  lantern (sphere): 261
+  lockpick: 261
+  oil: 261
+  alerter: 266
+  spanreed: 266
+  amplifying painrial: 266
+  numbing painrial: 266
 scene_size: 18
 start: 1
 obsidian:
