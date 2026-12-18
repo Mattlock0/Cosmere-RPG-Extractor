@@ -8,10 +8,12 @@ adversaries: [136,170]
 items: 171
 characters: [15,16]
 minor: [17,18]
-tables: [17,18,19]
+tables: [17,18]
 table_columns:
   7: [120, 182, 240, 366, 441]
   21: [134, 341, 469]
+  43: [141, 260, 414]
+  96: [116, 324]
 map_pages: [32,41,57,59,65]
 images:
   6: 'portrait:Svalka'
@@ -46,7 +48,7 @@ aliases:
   Captain Vaqqui: Vaqqui
   Brightness Bettani: Bettani
   Brightlord Meridas Amaram: Amaram
-  Rit-daughter-Clutio RIT DAH-tuhr: Rit
+  Rit-daughter-Clutio: Rit
   bandits: Bandit
   guards: Guard
   thieves: Thief

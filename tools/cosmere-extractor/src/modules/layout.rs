@@ -129,7 +129,11 @@ fn wide_table(lines: &mut Vec<Line>, boundaries: &[f64]) {
                 col += 1;
             }
         }
-        add(col, &line.text[start..]);
+        if start == 0 && line.fonts.iter().any(|(_, f)| f.contains("Italic")) {
+            add(col, &styled(&line));
+        } else {
+            add(col, &line.text[start..]);
+        }
         first.get_or_insert(line);
     }
     if let Some(start) = first {
@@ -360,21 +364,81 @@ pub fn order(
             && l.y > height * 0.05
             && l.y < height * 0.945
             && l.x > 0.
+            && l.x < width
             && !l.text.trim().is_empty()
     });
     lines.retain(|l| {
         !l.fonts.first().is_some_and(|(_, font)| {
             font == "EmilyAustin"
-                || (l.size == 12. && font == "LaskiSans-SemiBold" && !CAPTION.is_match(&l.text))
+                || ((11.9..12.2).contains(&l.size)
+                    && font == "LaskiSans-SemiBold"
+                    && !CAPTION.is_match(&l.text))
         })
     });
+    // Read prose down each column. Only explicitly full-width tables
+    // share baselines across the gutter.
+    let full = s.tables.contains(&p);
+    lines.sort_by_key(|l| {
+        (
+            !full && cols == 2 && l.x >= width * 0.502,
+            l.y.round() as i32,
+            l.x as i32,
+        )
+    });
     if let Some(bounds) = s.table_columns.get(&p) {
-        lines.sort_by_key(|l| (l.y.round() as i32, l.x as i32));
-        wide_table(lines, bounds);
+        let mut table = Vec::new();
+        lines.retain(|l| {
+            if l.size != 8.5 {
+                return true;
+            }
+            table.push(l.clone());
+            false
+        });
+        table.sort_by_key(|l| (l.y.round() as i32, l.x as i32));
+        wide_table(&mut table, bounds);
+        lines.extend(table);
+    } else {
+        // Narrow tables can share a page with an unrelated results table.
+        let mut i = 0;
+        while i < lines.len() {
+            let l = &lines[i];
+            let bounds = match l.text.trim() {
+                t if t.starts_with("d4 ") => vec![l.x + 15.],
+                "Damage Ship State" => vec![l.x + 35., l.x + 157.],
+                "Object" if l.size == 8.5 => vec![l.x + 193.],
+                _ => {
+                    i += 1;
+                    continue;
+                }
+            };
+            let mut end = i + 1;
+            while end < lines.len()
+                && lines[end].size == 8.5
+                && (0.0..=20.).contains(&(lines[end].y - lines[end - 1].y))
+            {
+                end += 1;
+            }
+            let mut table = lines.drain(i..end).collect();
+            wide_table(&mut table, &bounds);
+            let count = table.len();
+            lines.splice(i..i, table);
+            i += count;
+        }
     }
     for l in lines.iter_mut() {
+        if (9.1..9.5).contains(&l.size)
+            && l.fonts
+                .first()
+                .is_some_and(|(_, f)| f.starts_with("Plantin") || f == "LaskiSans-Regular")
+        {
+            l.size = 9.5;
+        }
         l.paragraph = l.text.starts_with(' ');
-        if l.size == 9.5
+        if (l.size == 9.5
+            || l.text.trim_start().starts_with('◆')
+            || l.size == 8.5
+                && s.minor.contains(&p)
+                && l.fonts.iter().any(|(_, f)| f.contains("Italic")))
             && !l.fonts.is_empty()
             && p != s.items
             && !(s.adversaries.len() == 2 && (s.adversaries[0]..=s.adversaries[1]).contains(&p))
@@ -413,7 +477,6 @@ pub fn order(
             }
         }
     }
-    let full = s.tables.contains(&p) || s.table_columns.contains_key(&p);
     lines.sort_by_key(|l| {
         (
             if l.size == 23. {
@@ -427,6 +490,22 @@ pub fn order(
             l.x as i32,
         )
     });
+    // Two parallel lists under one title follow both introductory columns.
+    if lines
+        .iter()
+        .filter(|l| l.size == 8.5 && l.text == "Pronunciation")
+        .count()
+        == 2
+    {
+        lines.sort_by_key(|l| l.size == 8.5 || (l.size == 12. && l.text == "Pronunciation Guide"));
+        let mut right = false;
+        lines.retain(|l| {
+            if l.size == 8.5 && l.text == "Name" && l.x > width / 2. {
+                right = true;
+            }
+            !(right && l.size == 8.5 && matches!(l.text.as_str(), "Name" | "Pronunciation"))
+        });
+    }
     let cap = lines.iter().find(|l| l.size > 45.).map(|l| l.text.clone());
     lines.retain(|l| {
         l.size < 40.
@@ -447,8 +526,33 @@ pub fn order(
     if s.minor.contains(&p) {
         minor_rows(lines);
     }
+    // A sidebar at the foot of the left column can interrupt a paragraph
+    // that continues at the top right. Finish that paragraph first.
+    if let Some(r) = lines.iter().position(|l| l.x >= width * 0.502)
+        && lines[r].size == 9.5
+        && lines[r].text.starts_with(char::is_lowercase)
+        && let Some(side) = lines[..r].iter().rposition(|l| l.size == 11.)
+        && lines[side + 1..r].iter().all(boxed_prose)
+    {
+        let count = lines[r..]
+            .iter()
+            .take_while(|l| l.size == 9.5 && !l.paragraph && !boxed_prose(l))
+            .count();
+        lines[side..r + count].rotate_right(count);
+    }
     event_cards(lines);
     chapter_flowchart(lines);
+    if s.adversaries.len() == 2
+        && (s.adversaries[0]..=s.adversaries[1]).contains(&p)
+        && let Some(bio) = lines.iter().position(|l| l.size == 18.)
+        && let Some(side) = lines
+            .iter()
+            .position(|l| l.size == 11. && l.text.ends_with("Tactics"))
+        && side < bio
+    {
+        // A left-column tactics box belongs after the right-column biography.
+        lines[side..].rotate_left(bio - side);
+    }
     let mut merged: Vec<Line> = vec![];
     for l in lines.drain(..) {
         if let Some(last) = merged.last_mut() {
@@ -464,13 +568,14 @@ pub fn order(
                 last.end = l.end;
                 continue;
             }
-            if last.size == 18.
-                && l.size == 18.
-                && (l.y - last.y).abs() < 23.
+            if last.size == l.size
+                && matches!(l.size, 11. | 12. | 13.5 | 16. | 18.)
+                && (l.y - last.y).abs() < l.size + 4.
                 && (l.x - last.x).abs() < 12.
             {
                 last.text.push(' ');
                 last.text.push_str(&l.text);
+                last.y = l.y;
                 continue;
             }
         }
@@ -486,6 +591,11 @@ pub fn order(
             results = true;
             line.text = line.text.replacen("Result Example", "Result | Example", 1);
         } else if results {
+            if let Some(rest) = line.text.strip_prefix("O | ") {
+                line.text = format!("[Opportunity] | {rest}");
+            } else if let Some(rest) = line.text.strip_prefix("C | ") {
+                line.text = format!("[Complication] | {rest}");
+            }
             let gap = line.y - previous;
             if !(0. ..=20.).contains(&gap) {
                 results = false;
@@ -561,8 +671,10 @@ fn minor_rows(lines: &mut Vec<Line>) {
             && let Some(k) = l
                 .text
                 .split_whitespace()
-                .position(|t| t.chars().filter(|c| c.is_uppercase()).count() >= 2)
-                .filter(|&k| k > 0)
+                .enumerate()
+                .skip(1)
+                .find(|(_, t)| t.chars().filter(|c| c.is_uppercase()).count() >= 2)
+                .map(|(k, _)| k)
         {
             let words: Vec<_> = l.text.split_whitespace().collect();
             add(0, &words[..k].join(" "));
@@ -576,6 +688,13 @@ fn minor_rows(lines: &mut Vec<Line>) {
     }
     *lines = rows;
 }
+fn boxed_prose(l: &Line) -> bool {
+    l.size == 9.5
+        && l.fonts
+            .first()
+            .is_some_and(|(_, font)| font.starts_with("LaskiSans"))
+}
+
 #[derive(Default)]
 struct Flow {
     y: f64,
@@ -626,7 +745,11 @@ impl Flow {
             body.push_str("\n\n");
             self.table = 0
         }
-        if !(0. ..=21.).contains(&gap) || gap > 17. && !self.side {
+        let boxed = boxed_prose(l);
+        if (self.quote || self.side) && !boxed && l.size == 9.5 && !l.fonts.is_empty()
+            || !(boxed && (self.quote || self.side) && gap <= 24.)
+                && (!(0. ..=21.).contains(&gap) || gap > 17. && !self.side)
+        {
             if (self.side || self.quote || self.bullet) && !body.ends_with("\n\n") {
                 body.push_str("\n\n")
             }
@@ -649,7 +772,9 @@ impl Flow {
                     && gap > 10.
                     && t.starts_with("**"))
                 || (indent > 5. && !self.bullet && !self.side && gap > 10.))
-            || (self.side && t.split_once(':').is_some_and(|(a, _)| a.len() < 22));
+            || (self.side
+                && t.starts_with("**")
+                && t.split_once(':').is_some_and(|(a, _)| a.len() < 22));
         if self.bullet && indent < -5.0 && !t.starts_with('◆') {
             self.bullet = false;
             body.push_str("\n\n")
@@ -695,8 +820,10 @@ impl Flow {
                 .next_back()
                 .unwrap_or_default()
                 .to_lowercase();
-            if t.starts_with("Text in a box like this is meant to be read aloud")
-                || read.ends_with(':')
+            if boxed && !self.side && !self.quote
+                || t.starts_with("Text in a box like this is meant to be read aloud")
+                || l.fonts.is_empty()
+                    && read.ends_with(':')
                     && read
                         .rsplit('\n')
                         .next()
@@ -787,6 +914,7 @@ pub fn build(title: &str, pages: &[(u32, Vec<Line>)], s: &Settings) -> Vec<Note>
         let appendix = s.adversaries.contains(&p)
             || s.adversaries.len() == 2 && (s.adversaries[0]..=s.adversaries[1]).contains(&p);
         let mut mechanics = appendix && !lines.iter().any(|l| l.size == 23.);
+        let mut tactics = None::<(f64, f64)>;
         for l in lines {
             let t = l.text.as_str();
             if map_only {
@@ -795,7 +923,11 @@ pub fn build(title: &str, pages: &[(u32, Vec<Line>)], s: &Settings) -> Vec<Note>
             }
             if has_map
                 && !s.map_pages.is_empty()
-                && (matches!(l.size, 9.0 | 10.0 | 10.5 | 11.5 | 12.6) || t == "N")
+                && ((8.95..9.49).contains(&l.size)
+                    || (9.95..10.9).contains(&l.size)
+                    || (11.3..11.7).contains(&l.size)
+                    || (12.5..12.7).contains(&l.size)
+                    || t == "N")
             {
                 continue;
             }
@@ -835,7 +967,37 @@ pub fn build(title: &str, pages: &[(u32, Vec<Line>)], s: &Settings) -> Vec<Note>
                 continue;
             }
             if appendix {
-                if l.size == 12. {
+                if matches!(t, "[Complication]" | "[Opportunity]") {
+                    continue;
+                }
+                // Statblocks may wrap into the other column beneath the
+                // biography. Only the boxed tactics sidebar belongs in prose.
+                if l.size == 11. && t.ends_with("Tactics") {
+                    tactics = Some((l.x, l.y));
+                } else if let Some((left, y)) = tactics
+                    && l.size == 9.5
+                    && (l.x - left).abs() < 16.
+                    && (0. ..=20.).contains(&(l.y - y))
+                {
+                    tactics = Some((left, l.y));
+                } else {
+                    tactics = None;
+                }
+                let narrative = l
+                    .fonts
+                    .first()
+                    .is_some_and(|(_, font)| font.starts_with("Plantin"));
+                if l.size == 16. && narrative {
+                    notes[current].heading(t, 3);
+                    mechanics = false;
+                    continue;
+                }
+                if l.size == 12.
+                    || tactics.is_none()
+                        && !narrative
+                        && !l.fonts.is_empty()
+                        && !matches!(l.size, 16. | 18. | 23.)
+                {
                     continue;
                 }
                 if l.size == 18. {
@@ -843,7 +1005,7 @@ pub fn build(title: &str, pages: &[(u32, Vec<Line>)], s: &Settings) -> Vec<Note>
                 } else if l.size == 16. || t.starts_with("Tier ") {
                     mechanics = true
                 }
-                if mechanics {
+                if mechanics && tactics.is_none() {
                     continue;
                 }
             }

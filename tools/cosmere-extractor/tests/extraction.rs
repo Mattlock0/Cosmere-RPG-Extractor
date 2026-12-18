@@ -175,8 +175,41 @@ fn local_books() {
                 );
             }
             let welcome = intro("02 - Welcome to Roshar.md");
-            assert!(intro("00 - Introduction.md")
-                .contains("![[Stonewalkers/00 - Introduction/02 - Welcome to Roshar]]"));
+            assert!(intro("00 - Introduction.md").contains(
+                "## Welcome to Roshar\n![[Stonewalkers/00 - Introduction/02 - Welcome to Roshar]]"
+            ));
+            assert!(!welcome.contains("\n# Welcome to Roshar\n"));
+            let pronunciation = intro("07 - Pronunciation Guide.md");
+            assert!(pronunciation.contains("of NPC names.)\n\nAs with all worlds"));
+            assert!(!intro("06 - Minor Characters.md").contains("As with all worlds"));
+            assert_eq!(pronunciation.matches("\n| ").count(), 40);
+            assert!(pronunciation.contains("TAL-uh-nel ee-LIN"));
+            assert!(intro("06 - Minor Characters.md").contains(" | RIT DAH-tuhr KLOO-tee-oh |"));
+            assert!(module.join("Characters/Rit-daughter-Clutio.md").is_file());
+            let scene = |name: &str| fs::read_to_string(module.join(name)).unwrap();
+            let search = scene("02 - Weeper’s Trail/02 - Searching the Warcamps.md");
+            assert!(search.contains("| Scene | Scene Summary | Active Hook | Passive Hook |"));
+            assert!(search.contains("#Chasm Offensive\\|Chasm Offensive]]"));
+            assert_eq!(search.matches("Roleplaying Ryvlk\n").count(), 1);
+            let storm = scene("04 - Into the Valley/02 - The Everstorm.md");
+            assert!(storm.contains("| Damage | Ship State | Failures |"));
+            assert!(storm.contains("> [!quote] Read Aloud\n> From a distance"));
+            let battle = scene("05 - The Eighty’s War/01 - Call to Arms.md");
+            assert!(!battle.contains("Murder Holes"));
+            assert!(battle.contains("colored hair wraps."));
+            assert!(
+                scene("07 - What Was and What Could Be/05 - The Herald Herself.md")
+                    .contains("## To Relight the Flame of Knowledge")
+            );
+            let appendix = scene("Adversaries/Adversaries.md");
+            assert!(appendix.contains("> [!note] Archer Tactics"));
+            assert!(!appendix.contains("[!quote] Read Aloud"));
+            assert!(!appendix.contains("▶ Distracting Illusion"));
+            assert!(!appendix.contains("\n[Complication]\n"));
+            assert!(
+                appendix.find("## Juvenile Whitespine").unwrap()
+                    < appendix.find("Whitespine Tactics").unwrap()
+            );
             assert_eq!(welcome.matches("\n| ").count(), 12);
             assert!(welcome.contains("| Jezrien | Windrunners | 1 | Adhesion, Gravitation |"));
             assert!(!welcome.contains("Jezrien, Nale"));

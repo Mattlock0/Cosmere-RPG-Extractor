@@ -114,11 +114,13 @@ fn meta(n: &Note, title: &str, s: &Settings) -> String {
         a += &format!("scene: {}\n", n.num)
     }
     a += "---\n";
-    if n.path
-        .rsplit('/')
-        .next()
-        .is_none_or(|file| key(file) != key(&n.name))
-    {
+    if n.path.rsplit('/').next().is_none_or(|file| {
+        let title = file
+            .split_once(" - ")
+            .filter(|(number, _)| number.parse::<u32>().is_ok())
+            .map_or(file, |(_, title)| title);
+        key(title) != key(&n.name)
+    }) {
         a += &format!("# {}\n\n", n.name);
     }
     a
@@ -201,7 +203,6 @@ pub fn render(
             !v.is_empty()
         })
     }
-    ext.extend(stats.clone());
     ext.extend(items.clone());
     let root = module_dir(&notes[0].name, s);
     let galleries: Vec<_> = ["Maps", "Handouts", "Illustrations"]
@@ -313,12 +314,19 @@ pub fn render(
         .chain(terms.keys())
         .chain(actors.keys())
         .filter(|k| k.len() > 2)
-        .map(|k| regex::escape(k).replace("'", "['’]"))
+        .map(|k| {
+            let escaped = regex::escape(k).replace("'", "['’]");
+            if k.ends_with(['!', '?']) {
+                escaped
+            } else {
+                format!(r"{escaped}\b")
+            }
+        })
         .collect();
     keys.sort_by_key(|k| std::cmp::Reverse(k.len()));
     keys.dedup();
     let re = Regex::new(&format!(
-        r"(?i)\b(?:map\s+\d+(?:\.\d+)?|{})\b",
+        r"(?i)\b(?:map\s+\d+(?:\.\d+)?\b|{})",
         keys.join("|")
     ))?;
     let navlink = |i: usize| link(&(prefix.clone() + &notes[i].path), &notes[i].name);
@@ -331,6 +339,7 @@ pub fn render(
         let mut chars = BTreeMap::new();
         let mut text = String::new();
         let mut fenced = false;
+        let mut pronunciation = false;
         let body = n.body.replace(
             "**Skybreaker**, **Fourth Ideal**",
             "**Skybreaker, Fourth Ideal**",
@@ -350,9 +359,15 @@ pub fn render(
                 continue;
             }
             let table = line.starts_with('|');
+            if !table || line.starts_with("| Name |") {
+                pronunciation = line.starts_with("| Name | Pronunciation |");
+            }
             let line_start = text.len();
             let mut last = 0;
             for m in re.find_iter(line) {
+                if pronunciation && line[..m.start()].matches('|').count() == 2 {
+                    continue;
+                }
                 let label = m.as_str();
                 let k = key(label);
                 let emphasis = line[..m.start()]
@@ -371,6 +386,10 @@ pub fn render(
                     v
                 } else {
                     let is_ref = line[..m.start()].ends_with(['“', '"'])
+                        || table
+                            && &line[..m.start()] == "| "
+                            && line[m.end()..].starts_with(" | ")
+                            && n.heads.iter().any(|heading| key(heading) == k)
                         || emphasis == 1
                         || k.starts_with("chapter ")
                         || n.kind == "appendix"
@@ -388,6 +407,7 @@ pub fn render(
                     }
                     if n.kind == "appendix"
                         && path.is_none()
+                        && !actors.contains_key(&k)
                         && !line[..m.start()].ends_with(['“', '"'])
                     {
                         continue;
@@ -429,9 +449,13 @@ pub fn render(
                             warn.push(format!("{} ambiguous {label}", n.name))
                         }
                     }
+                    let tail = line[m.end()..].trim_start();
+                    let stat_reference = emphasis == 2
+                        || tail.starts_with("stat block")
+                        || tail.starts_with("statblock");
                     if let Some(stat) = actors
                         .get(&k)
-                        .filter(|_| emphasis == 2 || targets.contains_key(&k))
+                        .filter(|_| stat_reference || n.kind == "appendix")
                     {
                         let display = if stat.contains(".pdf#page=") {
                             label
@@ -439,14 +463,7 @@ pub fn render(
                             stat.rsplit('/').next().unwrap()
                         };
                         adversaries.insert(stat.clone(), display.to_owned());
-                        if emphasis == 2
-                            || line[m.end()..]
-                                .trim_start()
-                                .to_lowercase()
-                                .starts_with("statblock")
-                        {
-                            path = Some(stat.clone())
-                        }
+                        path = Some(stat.clone())
                     }
                     path
                 };
@@ -545,6 +562,13 @@ pub fn render(
         if n.kind == "appendix" && n.name == "Adversaries" {
             content += "## Statblocks\n\n";
             for h in &n.heads {
+                if !n
+                    .body
+                    .lines()
+                    .any(|line| line.strip_prefix("## ") == Some(h.as_str()))
+                {
+                    continue;
+                }
                 if let Some(stat) = actors.get(&key(h)) {
                     content += &format!("- {}\n", link(stat, h))
                 } else {
@@ -558,13 +582,21 @@ pub fn render(
         {
             content += &format!("## Statistics\n\n![[{stat}]]\n\n")
         }
-        if i != 0 && matches!(n.kind, "introduction" | "chapter" | "section" | "scene") {
+        if i != 0
+            && (matches!(n.kind, "introduction" | "chapter" | "section" | "scene")
+                || n.kind == "appendix" && notes.iter().any(|c| c.parent == i && c.kind == "item"))
+        {
             // Minor characters are already present in the introductory table.
             for child in notes.iter().filter(|c| c.parent == i) {
                 if n.kind == "introduction" && child.kind == "character" {
                     continue;
                 }
-                content += &format!("![[{prefix}{}]]\n\n", child.path);
+                let path = if child.kind == "item" {
+                    items[&key(&child.name)].clone()
+                } else {
+                    format!("{prefix}{}", child.path)
+                };
+                content += &format!("## {}\n![[{path}]]\n\n", child.name);
             }
         } else if i == 0 || notes.iter().any(|child| child.parent == i) {
             content += "## Index\n\n";
