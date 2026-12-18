@@ -91,8 +91,7 @@ fn meta(n: &Note, title: &str, s: &Settings) -> String {
         format!("module: {title:?}\n")
     };
     let mut a = format!(
-        "---\ntitle: {:?}\ntype: {}\nsystem: Cosmere RPG\n{module}sourcebook: {:?}\npage_start: {}\npage_end: {}\ntags: [cosmere, {}, {}]\n",
-        n.name,
+        "---\ntype: {}\nsystem: Cosmere RPG\n{module}sourcebook: {:?}\npage_start: {}\npage_end: {}\ntags: [cosmere, {}, {}]\n",
         n.kind,
         s.title,
         n.start.saturating_sub(s.offset),
@@ -310,13 +309,15 @@ pub fn render(
     }
     let mut keys: Vec<_> = targets
         .keys()
+        .chain(s.rules.keys())
+        .chain(s.conflicts.keys())
         .chain(local.keys())
         .chain(terms.keys())
         .chain(actors.keys())
         .filter(|k| k.len() > 2)
         .map(|k| {
             let escaped = regex::escape(k).replace("'", "['’]");
-            if k.ends_with(['!', '?']) {
+            if k.ends_with(['!', '?', ')']) {
                 escaped
             } else {
                 format!(r"{escaped}\b")
@@ -465,6 +466,56 @@ pub fn render(
                         adversaries.insert(stat.clone(), display.to_owned());
                         path = Some(stat.clone())
                     }
+                    // A character's "Goal:" field describes their motivation.
+                    // It isn't a reference to the Handbook advancement rule.
+                    let field_label = tail.starts_with(':') && emphasis > 0;
+                    if path.is_none()
+                        && let Some(options) = s.conflicts.get(k.strip_prefix("the ").unwrap_or(&k))
+                        && let Some(order) = tail.strip_prefix("of the ")
+                    {
+                        let order = key(order
+                            .split(|c: char| !c.is_alphabetic())
+                            .next()
+                            .unwrap_or(""));
+                        let mut qualified = options.iter().filter(|v| {
+                            v.rsplit_once('#').is_some_and(|(_, heading)| {
+                                let suffix = key(heading
+                                    .split(" (")
+                                    .nth(1)
+                                    .unwrap_or("")
+                                    .trim_end_matches(')'));
+                                !suffix.is_empty()
+                                    && (order == suffix || order == format!("{suffix}s"))
+                            })
+                        });
+                        path = qualified
+                            .next()
+                            .filter(|_| qualified.next().is_none())
+                            .cloned();
+                    }
+                    // Skip partial matches inside longer quoted or bold labels.
+                    let partial = (emphasis > 0
+                        && !tail.starts_with('*')
+                        && line[m.end()..].starts_with(' '))
+                        || (line[..m.start()].ends_with(['“', '"'])
+                            && !tail.starts_with(['”', '"']));
+                    if path.is_none()
+                        && !partial
+                        && !field_label
+                        && (emphasis > 0
+                            || is_ref
+                            || tail.starts_with("test")
+                            || tail.starts_with("action"))
+                    {
+                        path = s.rules.get(&k).cloned();
+                        if let Some(options) = s.conflicts.get(&k) {
+                            warn.push(format!(
+                                "PDF {}: ambiguous Handbook reference {label}: {}",
+                                n.start,
+                                options.join(", ")
+                            ));
+                        }
+                    }
                     path
                 };
                 if let Some(path) = path.filter(|v| v != &(prefix.clone() + &n.path)) {
@@ -490,7 +541,15 @@ pub fn render(
                 let rendered = special_item
                     .replace_all(&text[line_start..], |c: &regex::Captures| {
                         let label = &c[1];
-                        if let Some(page) = s.handbook_items.get(&key(label)) {
+                        if let Some((base, _)) = label.split_once(" (")
+                            && let Some(dest) = s
+                                .rules
+                                .get(&key(base))
+                                .filter(|d| d.contains("/Equipment/"))
+                        {
+                            let sep = if table { "\\|" } else { "|" };
+                            format!("***[[{dest}{sep}{label}]]***")
+                        } else if let Some(page) = s.handbook_items.get(&key(label)) {
                             let sep = if table { "\\|" } else { "|" };
                             format!("***[[{book}#page={page}{sep}{label}]]***")
                         } else {
@@ -666,7 +725,7 @@ pub fn render(
     }
     if sel.iter().all(|v| *v) {
         for k in galleries {
-            let mut gallery = format!("---\ntype: gallery\ntitle: {k}\n---\n");
+            let mut gallery = String::from("---\ntype: gallery\n---\n");
             for a in art.iter().filter(|a| a.kind == k) {
                 gallery += &format!(
                     "\n## {}\n\n![[{prefix}{}|500]]\n\nSource pages {}\n\n",

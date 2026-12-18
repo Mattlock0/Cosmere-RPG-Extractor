@@ -36,6 +36,9 @@ rustc-ice-*.txt
 statblocks
 !/tools/cosmere-extractor/src/statblocks/
 /modules/
+Handbooks/
+.cosmere-registry/
+/Handbook Preview/
 /reports/cosmere-extractor/
 /cosmere.local.yaml
 .scratch/

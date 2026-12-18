@@ -1,3 +1,4 @@
+pub mod handbook;
 pub mod shared;
 use shared::pdf;
 pub mod modules;

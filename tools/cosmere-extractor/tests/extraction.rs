@@ -44,6 +44,72 @@ fn fixture() -> PathBuf {
 #[test]
 fn synthetic_pipeline() {
     let dir = fixture();
+    fs::create_dir_all(dir.join("sourcebooks")).unwrap();
+    fs::copy(dir.join("Demo.pdf"), dir.join("sourcebooks/Demo.pdf")).unwrap();
+    fs::write(
+        dir.join("manual.yaml"),
+        "title: Test Manual\nsetting: North\nstart: 1\nend: 1\nchapters: {1: Navigation}\n",
+    )
+    .unwrap();
+    let manual = run(
+        &[
+            "handbook",
+            "--pdf",
+            "sourcebooks/Demo.pdf",
+            "--profile",
+            "manual.yaml",
+            "--chapter",
+            "0",
+            "--strict",
+        ],
+        &dir,
+    );
+    assert!(manual.status.success(), "{manual:?}");
+    let chapter =
+        fs::read_to_string(dir.join("Handbooks/Test Manual/Chapters/Navigation.md")).unwrap();
+    assert!(!chapter.contains("\ntitle:") && !chapter.contains("\n# Navigation"));
+    assert!(!chapter.contains("[[sourcebooks/Demo.pdf#page="));
+    assert!(!chapter.contains("\nid:") && !chapter.contains("rule-id:"));
+    assert!(!dir.join("Handbooks/.cosmere-registry").exists());
+    let rules = cosmere_extractor::handbook::Lookup::scan(&dir.join("Handbooks"))
+        .unwrap()
+        .resolve("North", &mut vec![]);
+    assert_eq!(
+        rules["arrive"],
+        "Handbooks/Test Manual/Chapters/Navigation#Arrive"
+    );
+    assert_eq!(
+        rules["navigation"],
+        "Handbooks/Test Manual/Chapters/Navigation"
+    );
+    for (book, world) in [("Test Manual", "North"), ("Another Manual", "South")] {
+        fs::write(
+            dir.join("manual.yaml"),
+            format!(
+                "title: {book}\nsetting: {world}\nstart: 1\nend: 1\nchapters: {{1: Navigation}}\n"
+            ),
+        )
+        .unwrap();
+        let result = run(
+            &[
+                "handbook",
+                "--registry",
+                "--pdf",
+                "sourcebooks/Demo.pdf",
+                "--profile",
+                "manual.yaml",
+                "--strict",
+            ],
+            &dir,
+        );
+        assert!(result.status.success(), "{result:?}");
+        let file = dir.join(format!("Handbooks/.cosmere-registry/{book}.yaml"));
+        let records = fs::read_to_string(file).unwrap();
+        assert!(records.contains(".section.arrive") && !records.contains("## Arrive"));
+    }
+    let index = cosmere_extractor::handbook::Lookup::load(&dir.join("Handbooks")).unwrap();
+    assert_eq!(index.candidates("North").0["arrive"], rules["arrive"]);
+    assert!(index.candidates("South").0["arrive"].contains("Another Manual/"));
     let args = [
         "module",
         "--pdf",
@@ -57,6 +123,7 @@ fn synthetic_pipeline() {
     let path = dir.join("modules/Demo/01 - The Crossing/01 - Arrive.md");
     let text = fs::read_to_string(&path).unwrap();
     let overview = fs::read_to_string(dir.join("modules/Demo/Demo.md")).unwrap();
+    assert!(!text.contains("\ntitle:") && !overview.contains("\ntitle:"));
     assert!(overview.contains("Demo/Assets/Maps/Maps"));
     for kind in ["Illustrations", "Handouts"] {
         assert!(!overview.contains(&format!("Assets/{kind}")));

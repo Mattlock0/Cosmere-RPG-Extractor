@@ -41,9 +41,14 @@ fn pixels(s: &Stream) -> Result<(u32, u32, Vec<u8>)> {
 }
 fn illustration_pixels(img: &Stream, mask: Option<&Stream>) -> Result<(u32, u32, Vec<u8>)> {
     let (w, h, data) = pixels(img)?;
-    let Some(mask) = mask else { return Ok((w, h, data)) };
+    let Some(mask) = mask else {
+        return Ok((w, h, data));
+    };
     let (mw, mh, alpha) = pixels(mask)?;
-    ensure!(alpha.len() == (mw * mh) as usize, "Expected a grayscale soft mask");
+    ensure!(
+        alpha.len() == (mw * mh) as usize,
+        "Expected a grayscale soft mask"
+    );
     let channels = data.len() / (w * h) as usize;
     let mut output = Vec::with_capacity(data.len() + (w * h) as usize);
     for (i, pixel) in data.chunks_exact(channels).enumerate() {
@@ -103,16 +108,30 @@ pub fn export(
         let mut imgs = assets(catalog.pdf, *p);
         imgs.sort_by_key(|a| format!("{:?}", a.obj_id()));
         imgs.dedup_by_key(|a| a.obj_id());
-        imgs.retain(|a| {
-            let (w, h) = dims(a);
-            w > 100 && h > 100 && catalog.freq[&format!("{:?}", a.obj_id())] < 4
-        });
-        imgs.sort_by_key(|a| {
-            let (w, h) = dims(a);
-            std::cmp::Reverse(i64::from(w) * i64::from(h))
-        });
+        let pinned = s.illustrations.get(p);
+        if pinned.is_none() {
+            imgs.retain(|a| {
+                let (w, h) = dims(a);
+                w > 100 && h > 100 && catalog.freq[&format!("{:?}", a.obj_id())] < 4
+            });
+            imgs.sort_by_key(|a| {
+                let (w, h) = dims(a);
+                std::cmp::Reverse(i64::from(w) * i64::from(h))
+            });
+        }
         let mut picks = vec![];
-        if let Some((id, name)) = cap
+        // Equipment plates have several independent figures, often narrower
+        // than 100px. Never substitute a background for a missing figure.
+        if let Some(figures) = pinned {
+            for (&object, [name, target]) in figures {
+                let id = hayro_syntax::object::ObjectIdentifier::new(object, 0);
+                if let Some(i) = imgs.iter().position(|img| img.obj_id() == id) {
+                    picks.push(("Illustrations", target.clone(), name.clone(), i));
+                } else {
+                    warnings.push(format!("PDF {p}: missing illustration {name} ({object})"));
+                }
+            }
+        } else if let Some((id, name)) = cap
             .as_ref()
             .map(|c| (c[1].replace(' ', ""), c[2].to_owned()))
             .or_else(|| {
@@ -206,7 +225,8 @@ pub fn export(
             } else {
                 None
             };
-            let jpeg = kind == "Illustrations" && mask.is_none()
+            let jpeg = kind == "Illustrations"
+                && mask.is_none()
                 && matches!(img.filters(), [hayro_syntax::Filter::DctDecode]);
             let (w, h, data) = if jpeg {
                 let (w, h) = dims(img);

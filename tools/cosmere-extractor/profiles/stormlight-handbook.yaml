@@ -1,0 +1,215 @@
+extends: cosmere
+title: Stormlight Handbook
+setting: Stormlight
+# Adventure targets that don't have an inline reference in this Handbook.
+# Printed cards differ from their written talent entries in this edition.
+diagram_aliases:
+  Overwhelm with Details: Overwhelm With Detail
+# [visual parent, child, written parent]
+diagram_discrepancies:
+  - [Inescapable Spark, Unleashed Entropy, Spark Sending]
+preferred_rules:
+  actions: "Combat#Actions"
+  actions and reactions: "Combat#Actions and Reactions (2)"
+  advancing goals: "Goals and Rewards#Advancing Goals"
+  chull: "Animal Companions#Chull"
+  horse: "Animal Companions#Horse"
+  first ideal: "Rules/Radiant Paths/Progressing the First Ideal"
+  health, focus, and investiture: "Character Statistics#Health, Focus, and Investiture"
+  invested: "Glossary and Index#Invested"
+  movement: "Combat#Movement"
+  offhand: "Glossary and Index#Offhand (weapon trait)"
+  opportunities and complications: "Introduction#Opportunities and Complications"
+  raising the stakes: "Introduction#Raising the Stakes"
+  rewards: "Goals and Rewards#Rewards"
+  senses: "Character Statistics#Senses (2)"
+  skills: "Character Statistics#Skills"
+  time: "Adventuring#Time"
+headings:
+  Social: standalone
+  Pursuit Endeavors: standalone
+  Canon and Continuity: standalone
+  Including Marginalization Responsibly: standalone
+  Mass Warfare: standalone
+  # Keep these referenced sections in reading order in their owning chapter or Path.
+  Agents of Roshar: inline
+  Attacks With Multiple Targets: inline
+  Charges: inline
+  Checking In: inline
+  Downtime Activity Ideas: inline
+  Effect Range: inline
+  Envoys of Roshar: inline
+  Fabrials and High-Quality Gems: inline
+  Flying: inline
+  Highspren Bond Talents: inline
+  Hunters of Roshar: inline
+  Kharbranthian: inline
+  Leaders of Roshar: inline
+  Opportunities: inline
+  Order of Combat: inline
+  Patrons: inline
+  Safety: inline
+  Scholars of Roshar: inline
+  Singers in Human Cultures: inline
+  Terrain: inline
+  The Cosmere RPG: inline
+  Title: inline
+  Topics to Consider: inline
+  Using Cohesion: inline
+  Using Items: inline
+  Using Surges: inline
+  Veden: inline
+  Warriors of Roshar: inline
+  Weapon Range: inline
+path_heading_pages: [221, 224]
+path_overviews: {216: 306}
+tier_tables: [29]
+action_tables: [306]
+expected_pages: 392
+start: 5
+end: 386
+offset: 4
+corrections:
+  213: {"Roshar, Stormlight": "n Roshar, Stormlight"}
+  291: {"rough your highs": "hrough your highs"}
+glossary_start: 378
+glossary_columns:
+  378: [57, 229, 401]
+  380: [57, 227, 397]
+sheets: [390, 391]
+# Three drawn slots on the printed event card.
+event_slots: {294: 3}
+# PDF page -> native object -> [filename, rule title]. Edition-specific.
+illustrations:
+  20:
+    445: [Woman Writing in a Journal, "Step 1: Origins"]
+  35:
+    758: [Singer in Nimbleform, Singer Ancestry]
+  64:
+    1502: [Leaping Across a Chasm, Agility]
+  250:
+    6369: [Mace, Mace]
+    6373: [Staff, Staff]
+    6377: [Sidesword, Sidesword]
+    6381: [Shortbow, Shortbow]
+    6385: [Sling, Sling]
+    6389: [Knife, Knife]
+    6393: [Javelin, Javelin]
+    6397: [Shortspear, Shortspear]
+  251:
+    6449: [Axe, Axe]
+    6453: [Crossbow, Crossbow]
+    6457: [Hammer, Hammer]
+    6461: [Greatsword, Greatsword]
+    6465: [Poleaxe, Poleaxe]
+    6469: [Longsword, Longsword]
+    6473: [Longbow, Longbow]
+    6477: [Longspear, Longspear]
+  255:
+    6658: [Edgedancer with Shardblade, Shardblade (Radiant)]
+  256:
+    6687: [Uniform, Uniform]
+  257:
+    6753: [Full Plate, Full Plate]
+    6757: [Breastplate, Breastplate]
+    6761: [Leather, Leather]
+    6765: [Chain Armor, Chain]
+    6769: [Half Plate, Half Plate]
+chapters:
+  5: Introduction
+  19: Character Creation
+  33: Origins
+  51: Character Statistics
+  73: Heroic Paths
+  127: Radiant Paths
+  213: Surges
+  245: Items
+  279: Goals and Rewards
+  291: Adventuring
+  305: Combat
+  319: Conversations
+  327: Endeavors
+  341: Gamemastering
+  370: The Next Step
+  372: Animal Companions
+  378: Glossary and Index
+creation_steps:
+  1: []
+  2: []
+  3: []
+  4: [2]
+  5: [1, 2]
+  6: []
+  7: []
+  8: [3]
+paths:
+  78: Agent
+  86: Envoy
+  94: Hunter
+  102: Leader
+  110: Scholar
+  118: Warrior
+  136: Dustbringer
+  144: Edgedancer
+  152: Elsecaller
+  160: Lightweaver
+  168: Skybreaker
+  176: Stoneward
+  184: Truthwatcher
+  194: Willshaper
+  202: Windrunner
+  210: Bondsmith
+  216: Abrasion
+  219: Adhesion
+  221: Cohesion
+  224: Division
+  227: Gravitation
+  230: Illumination
+  233: Progression
+  235: Tension
+  238: Transformation
+  241: Transportation
+trees: [80,81,88,89,96,97,104,105,114,115,120,121,140,141,148,149,156,157,164,165,172,173,180,181,188,189,198,199,206,207,217,220,222,225,228,231,233,236,239,241]
+table_columns:
+  21: [102,258,324,390]
+  29: [82,126,200,262,307,393]
+  70: [194,230,312,394,476]
+  71: [194,230,312,394,476]
+  214: [103,149]
+  250: [131,185,245,344,463,510]
+  251: [131,185,245,344,463,510]
+  256: [141,200,295,425,480]
+  260: [108]
+  266: [392,440,494]
+  286: [96,143,239]
+  289: [97,199]
+  361: [378,427,458,488,520]
+# PDF rectangles in points, followed by the column boundaries within each table.
+table_regions:
+  135:
+    - {bounds: [50,560,560,720], columns: [117,189,317]}
+  238:
+    - {bounds: [310,405,560,515], columns: [360,390,427,458,493,525]}
+  252:
+    - {bounds: [50,70,560,285], columns: [125,174,228,288,390,455,505]}
+    - {bounds: [310,610,560,700], columns: [365]}
+  261:
+    - {bounds: [50,70,300,580], columns: [185,239]}
+    - {bounds: [310,70,560,580], columns: [446,505]}
+  265:
+    - {bounds: [310,550,560,680], columns: [366,393,452,503]}
+    - {bounds: [50,600,300,680], columns: [111,180,235]}
+  273:
+    - {bounds: [310,140,560,390], columns: [369]}
+    - {bounds: [50,415,560,725], columns: [88,251,435]}
+  285:
+    - {bounds: [50,70,560,195], columns: [99,230,385]}
+  287:
+    - {bounds: [50,610,300,710], columns: [99,195]}
+  300:
+    - {bounds: [310,250,560,525], columns: [375]}
+    - {bounds: [310,550,560,720], columns: [352,415]}
+  334:
+    - {bounds: [50,560,300,730], columns: [125,169]}
+  337:
+    - {bounds: [310,140,560,340], columns: [470,515]}

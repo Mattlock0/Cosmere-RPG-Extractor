@@ -1,5 +1,6 @@
 use anyhow::{Result, ensure};
 use clap::{Args, Parser, Subcommand};
+use cosmere_extractor::handbook::{self, Lookup, Selection};
 use cosmere_extractor::{
     modules::validate::validate,
     modules::{config::*, layout::*, *},
@@ -12,9 +13,12 @@ use std::{collections::BTreeSet, fs, path::PathBuf, sync::Arc};
 #[derive(Parser)]
 #[command(
     version,
-    about = "Extract Cosmere RPG adventures and adversaries locally"
+    about = "Extract Cosmere RPG handbooks, adventures and adversaries locally"
 )]
 struct Cli {
+    /// Reuse local, disposable Handbook metadata across extraction runs.
+    #[arg(long, global = true)]
+    registry: bool,
     #[command(subcommand)]
     command: Command,
 }
@@ -24,6 +28,15 @@ enum Command {
     Statblocks(Stats),
     /// Generate an Obsidian library.
     Module(Module),
+    /// Extract a rules reference into an Obsidian vault.
+    Handbook(Handbook),
+    /// Extract supported books in dependency order.
+    Extract {
+        #[arg(long, required = true)]
+        all: bool,
+        #[arg(long)]
+        strict: bool,
+    },
     /// Print positioned text and native image inventory.
     Inspect(Input),
     /// Check wiki targets and local headings.
@@ -58,6 +71,21 @@ struct Stats {
     out_dir: PathBuf,
     #[arg(long, short, value_enum, default_value = "obsidian-inline")]
     format: Format,
+}
+#[derive(Args)]
+struct Handbook {
+    #[command(flatten)]
+    input: Input,
+    #[arg(long, short, default_value = "Handbooks")]
+    out_dir: PathBuf,
+    #[arg(long)]
+    config: Option<PathBuf>,
+    #[arg(long, default_value = "stormlight-handbook")]
+    profile: String,
+    #[arg(long, conflicts_with = "pages")]
+    chapter: Option<u32>,
+    #[arg(long)]
+    strict: bool,
 }
 #[derive(Args)]
 struct Module {
@@ -109,12 +137,156 @@ fn repo() -> Option<PathBuf> {
     }
     None
 }
-fn run(m: Module) -> Result<()> {
+fn book(m: Handbook, index: &mut Lookup, registry: bool) -> Result<()> {
+    let (pdf, _) = load(&m.input)?;
+    let s = settings(&m.profile, m.config.as_deref())?;
+    let pages = m
+        .input
+        .pages
+        .as_deref()
+        .map(|p| range(p, pdf.pages().len()))
+        .transpose()?;
+    let mut warnings = vec![];
+    if registry {
+        index.forget(&s.title);
+    }
+    index.review.clear();
+    let count = handbook::extract(
+        &pdf,
+        &m.input.pdf,
+        &s,
+        &m.out_dir,
+        Selection {
+            pages,
+            chapter: m.chapter,
+        },
+        index,
+        &mut warnings,
+    )?;
+    if registry && m.input.pages.is_none() && m.chapter.is_none() {
+        index.save(&m.out_dir, &s.title)?;
+    }
+    warnings.sort();
+    warnings.dedup();
+    println!("{}: {count} notes, {} warnings", s.title, warnings.len());
+    if let Some(dir) = repo() {
+        fs::create_dir_all(&dir)?;
+        fs::write(
+            dir.join(format!("{}.md", safe(&s.title))),
+            format!(
+                "# {} extraction\n\n{count} notes\n\n## Review\n\n{}",
+                s.title,
+                warnings
+                    .iter()
+                    .chain(&index.review)
+                    .cloned()
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            ),
+        )?;
+    } else {
+        for warning in warnings.iter().chain(&index.review) {
+            eprintln!("{warning}");
+        }
+    }
+    ensure!(!m.strict || warnings.is_empty(), "Strict validation failed");
+    Ok(())
+}
+fn combined(strict: bool, registry: bool) -> Result<()> {
+    let mut index = if registry {
+        Lookup::load("Handbooks".as_ref())?
+    } else {
+        Lookup::default()
+    };
+    let mut count = 0;
+    let mut files = fs::read_dir("sourcebooks")?
+        .map(|e| e.map(|x| x.path()))
+        .collect::<std::io::Result<Vec<_>>>()?;
+    files.sort();
+    for file in &files {
+        if file
+            .file_name()
+            .is_some_and(|x| x.eq_ignore_ascii_case("Stormlight Handbook.pdf"))
+        {
+            book(
+                Handbook {
+                    input: Input {
+                        pdf: file.clone(),
+                        pages: None,
+                    },
+                    out_dir: "Handbooks".into(),
+                    config: None,
+                    profile: "stormlight-handbook".into(),
+                    chapter: None,
+                    strict,
+                },
+                &mut index,
+                registry,
+            )?;
+            count += 1;
+        }
+    }
+    for file in files {
+        if file
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("pdf"))
+            && matches!(
+                detect(&file.to_string_lossy()),
+                "stonewalkers" | "stormlight-scenarios"
+            )
+        {
+            run(
+                Module {
+                    input: Input {
+                        pdf: file,
+                        pages: None,
+                    },
+                    out_dir: None,
+                    config: None,
+                    profile: None,
+                    chapter: None,
+                    extract_statblocks: false,
+                    no_statblocks: false,
+                    statblocks_dir: None,
+                    report_dir: None,
+                    strict,
+                },
+                Some(&index),
+                registry,
+            )?;
+            count += 1;
+        }
+    }
+    ensure!(count > 0, "No supported books found");
+    Ok(())
+}
+fn run(m: Module, index: Option<&Lookup>, registry: bool) -> Result<()> {
     let (pdf, id) = load(&m.input)?;
     let profile = m.profile.as_deref().unwrap_or(&id);
     let mut s = settings(profile, m.config.as_deref())?;
     let len = pdf.pages().len() as u32;
     let mut warnings = vec![];
+    let scanned;
+    let index = if let Some(index) = index {
+        index
+    } else {
+        let root = s
+            .references
+            .remove("handbooks")
+            .unwrap_or_else(|| "Handbooks".into());
+        scanned = if registry {
+            Lookup::load(&root)?
+        } else {
+            Lookup::scan(&root)?
+        };
+        &scanned
+    };
+    let setting = if s.setting.is_empty() {
+        "Stormlight"
+    } else {
+        &s.setting
+    };
+    (s.rules, s.conflicts) = index.candidates(setting);
     if s.title.is_empty() {
         s.title = m
             .input
@@ -292,7 +464,9 @@ fn run(m: Module) -> Result<()> {
     Ok(())
 }
 fn main() -> Result<()> {
-    match Cli::parse().command {
+    let cli = Cli::parse();
+    let registry = cli.registry;
+    match cli.command {
         Command::Statblocks(a) => {
             let (pdf, id) = load(&a.input)?;
             stats(
@@ -302,7 +476,16 @@ fn main() -> Result<()> {
                 a.format,
             )
         }
-        Command::Module(m) => run(m),
+        Command::Module(m) => run(m, None, registry),
+        Command::Handbook(m) => {
+            let mut index = if registry {
+                Lookup::load(&m.out_dir)?
+            } else {
+                Lookup::default()
+            };
+            book(m, &mut index, registry)
+        }
+        Command::Extract { all: _, strict } => combined(strict, registry),
         Command::Inspect(a) => {
             let (pdf, id) = load(&a)?;
             let tagged = pdf

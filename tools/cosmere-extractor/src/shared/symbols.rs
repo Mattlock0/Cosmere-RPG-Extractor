@@ -65,6 +65,28 @@ struct Shape {
     name: &'static str,
 }
 pub fn recognize(path: &pdf_extract::Path, scaled: bool) -> Option<&'static str> {
+    use pdf_extract::PathOp::*;
+    if scaled {
+        let ops = &path.ops;
+        // The activation legend uses a five-pointed star and an infinity sign.
+        if ops.len() == 11
+            && matches!(ops[0], MoveTo(0., 0.))
+            && matches!(ops[10], Close)
+            && ops[1..10]
+                .iter()
+                .all(|p| matches!(p,LineTo(x,y) if x.abs()<13. && y.abs()<8.))
+            && matches!(ops[2],LineTo(x,y) if x< -2. && y>1.)
+        {
+            return Some("★");
+        }
+        if ops.len() == 25
+            && [0, 13, 19].iter().all(|&i| matches!(ops[i], MoveTo(..)))
+            && ops.iter().filter(|op| matches!(op, CurveTo(..))).count() == 16
+            && matches!(ops[1],CurveTo(x,_,_,_,_,_) if x< -0.5 && x> -2.)
+        {
+            return Some("∞");
+        }
+    }
     lookup(&format!("{path:?}"), scaled)
 }
 #[test]

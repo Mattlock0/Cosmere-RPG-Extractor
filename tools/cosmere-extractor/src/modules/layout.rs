@@ -1,4 +1,5 @@
 use super::{Line, config::Settings};
+pub use crate::shared::layout::{normalize, safe};
 use regex::Regex;
 use std::collections::BTreeSet;
 use std::sync::LazyLock;
@@ -22,32 +23,6 @@ pub struct Note {
     pub maps: BTreeSet<String>,
     pub pics: Vec<String>,
     pub related_modules: Vec<String>,
-}
-pub fn safe(t: &str) -> String {
-    let s = t
-        .replace(
-            [
-                '\\', '/', ':', '?', '*', '"', '<', '>', '|', '#', '[', ']', '^',
-            ],
-            " ",
-        )
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ");
-    let s = s.trim_matches(['.', ' ']);
-    let base = s.split('.').next().unwrap_or_default().to_uppercase();
-    if matches!(base.as_str(), "CON" | "PRN" | "AUX" | "NUL")
-        || (base.starts_with("COM") || base.starts_with("LPT"))
-            && base.len() == 4
-            && base.ends_with(|c: char| c.is_ascii_digit())
-    {
-        return format!("_{s}");
-    }
-    if s.is_empty() {
-        "Untitled".into()
-    } else {
-        s.chars().take(110).collect()
-    }
 }
 impl Note {
     pub fn new(
@@ -78,97 +53,7 @@ impl Note {
             .push_str(&format!("\n\n{} {t}\n\n", "#".repeat(depth)));
     }
 }
-pub fn normalize(t: &str) -> String {
-    t.replace('\0', " ")
-        .replace('\u{ad}', "-")
-        .split_whitespace()
-        .collect::<Vec<_>>()
-        .join(" ")
-        .replace(" .", ".")
-        .replace(" ,", ",")
-        .replace("ﬁ", "fi")
-        .replace("ﬂ", "fl")
-}
-// Combine wrapped cells by baseline, using glyph positions for adjacent
-// columns that the PDF text reader emitted as a single line.
-fn wide_table(lines: &mut Vec<Line>, boundaries: &[f64]) {
-    let mut cells: Vec<String> = vec![String::new(); boundaries.len() + 1];
-    let mut first: Option<Line> = None;
-    let mut previous = 0.;
-    let mut rows = vec![];
-    let flush = |mut line: Line, cells: &mut [String]| {
-        line.text = cells.join(" | ");
-        cells.fill(String::new());
-        line
-    };
-    for line in lines.drain(..) {
-        if (line.size != 8.5 || line.y - previous > 13.5)
-            && let Some(start) = first.take()
-        {
-            rows.push(flush(start, &mut cells));
-        }
-        if line.size != 8.5 {
-            rows.push(line);
-            continue;
-        }
-        previous = line.y;
-        let mut col = boundaries.partition_point(|x| *x <= line.x);
-        let mut start = 0;
-        let mut add = |col: usize, part: &str| {
-            let part = normalize(part);
-            let cell = &mut cells[col];
-            if !cell.is_empty() && !cell.ends_with('-') {
-                cell.push(' ');
-            }
-            cell.push_str(&part);
-        };
-        for &(offset, x) in &line.cells {
-            if col < boundaries.len() && x >= boundaries[col] && offset > start {
-                add(col, &line.text[start..offset]);
-                start = offset;
-                col += 1;
-            }
-        }
-        if start == 0 && line.fonts.iter().any(|(_, f)| f.contains("Italic")) {
-            add(col, &styled(&line));
-        } else {
-            add(col, &line.text[start..]);
-        }
-        first.get_or_insert(line);
-    }
-    if let Some(start) = first {
-        rows.push(flush(start, &mut cells));
-    }
-    *lines = rows;
-}
-
-fn styled(line: &Line) -> String {
-    let mut result = String::new();
-    for (i, (start, font)) in line.fonts.iter().enumerate() {
-        let end = line.fonts.get(i + 1).map_or(line.text.len(), |r| r.0);
-        let part = &line.text[*start..end];
-        let marker = match (font.contains("Bold"), font.contains("Italic")) {
-            (true, true) => "***",
-            (true, false) => "**",
-            (false, true) => "*",
-            _ => "",
-        };
-        let word = part.trim();
-        if marker.is_empty() || !word.contains(char::is_alphanumeric) {
-            result.push_str(part);
-        } else {
-            let from = part.len() - part.trim_start().len();
-            result.push_str(&part[..from]);
-            result.push_str(marker);
-            result.push_str(word);
-            result.push_str(marker);
-            result.push_str(&part[from + word.len()..]);
-        }
-    }
-    result
-}
-
-fn event_cards(lines: &mut Vec<Line>) {
+pub(crate) fn event_cards(lines: &mut Vec<Line>, drawn_slots: Option<usize>) {
     while let Some(start) = lines.iter().position(|l| l.text == "EVENT") {
         let Some(end) = (start + 1..lines.len())
             .take(15)
@@ -192,6 +77,9 @@ fn event_cards(lines: &mut Vec<Line>) {
             .iter()
             .filter(|l| matches!(l.text.as_str(), "C" | "O"))
             .count();
+        if count == 0 {
+            count = drawn_slots.unwrap_or_default();
+        }
         // Some cards use drawn slots. The adjoining rules give their count.
         if count == 0 {
             let prose = lines[..start]
@@ -358,171 +246,8 @@ pub fn order(
     height: f64,
     w: &mut Vec<String>,
 ) {
-    let cols = *s.page_columns.get(&p).unwrap_or(&s.columns);
-    lines.retain(|l| {
-        l.size.is_finite()
-            && l.y > height * 0.05
-            && l.y < height * 0.945
-            && l.x > 0.
-            && l.x < width
-            && !l.text.trim().is_empty()
-    });
-    lines.retain(|l| {
-        !l.fonts.first().is_some_and(|(_, font)| {
-            font == "EmilyAustin"
-                || ((11.9..12.2).contains(&l.size)
-                    && font == "LaskiSans-SemiBold"
-                    && !CAPTION.is_match(&l.text))
-        })
-    });
-    // Read prose down each column. Only explicitly full-width tables
-    // share baselines across the gutter.
+    crate::shared::layout::prepare(lines, p, s, width, height, w);
     let full = s.tables.contains(&p);
-    lines.sort_by_key(|l| {
-        (
-            !full && cols == 2 && l.x >= width * 0.502,
-            l.y.round() as i32,
-            l.x as i32,
-        )
-    });
-    if let Some(bounds) = s.table_columns.get(&p) {
-        let mut table = Vec::new();
-        lines.retain(|l| {
-            if l.size != 8.5 {
-                return true;
-            }
-            table.push(l.clone());
-            false
-        });
-        table.sort_by_key(|l| (l.y.round() as i32, l.x as i32));
-        wide_table(&mut table, bounds);
-        lines.extend(table);
-    } else {
-        // Narrow tables can share a page with an unrelated results table.
-        let mut i = 0;
-        while i < lines.len() {
-            let l = &lines[i];
-            let bounds = match l.text.trim() {
-                t if t.starts_with("d4 ") => vec![l.x + 15.],
-                "Damage Ship State" => vec![l.x + 35., l.x + 157.],
-                "Object" if l.size == 8.5 => vec![l.x + 193.],
-                _ => {
-                    i += 1;
-                    continue;
-                }
-            };
-            let mut end = i + 1;
-            while end < lines.len()
-                && lines[end].size == 8.5
-                && (0.0..=20.).contains(&(lines[end].y - lines[end - 1].y))
-            {
-                end += 1;
-            }
-            let mut table = lines.drain(i..end).collect();
-            wide_table(&mut table, &bounds);
-            let count = table.len();
-            lines.splice(i..i, table);
-            i += count;
-        }
-    }
-    for l in lines.iter_mut() {
-        if (9.1..9.5).contains(&l.size)
-            && l.fonts
-                .first()
-                .is_some_and(|(_, f)| f.starts_with("Plantin") || f == "LaskiSans-Regular")
-        {
-            l.size = 9.5;
-        }
-        l.paragraph = l.text.starts_with(' ');
-        if (l.size == 9.5
-            || l.text.trim_start().starts_with('◆')
-            || l.size == 8.5
-                && s.minor.contains(&p)
-                && l.fonts.iter().any(|(_, f)| f.contains("Italic")))
-            && !l.fonts.is_empty()
-            && p != s.items
-            && !(s.adversaries.len() == 2 && (s.adversaries[0]..=s.adversaries[1]).contains(&p))
-        {
-            l.text = styled(l);
-        }
-        l.text = normalize(&l.text);
-        if let Some(fixes) = s.corrections.get(&p) {
-            for (k, v) in fixes {
-                l.text = l.text.replace(k, v)
-            }
-        }
-        for (k, v) in &s.symbols {
-            l.text = l.text.replace(k, v)
-        }
-        if l.text.contains(['\u{fffd}', '\u{e000}'])
-            || l.text
-                .chars()
-                .any(|c| ('\u{e000}'..='\u{f8ff}').contains(&c))
-        {
-            for c in l
-                .text
-                .clone()
-                .chars()
-                .filter(|c| *c == '\u{fffd}' || ('\u{e000}'..='\u{f8ff}').contains(c))
-            {
-                let key = format!("U+{:04X}", c as u32);
-                let text = s.symbols.get(&key).cloned().unwrap_or_else(|| {
-                    w.push(format!(
-                        "PDF {p} at {:.0},{:.0} unknown symbol {key}",
-                        l.x, l.y
-                    ));
-                    format!("[Unknown Symbol {key}]")
-                });
-                l.text = l.text.replace(c, &text);
-            }
-        }
-    }
-    lines.sort_by_key(|l| {
-        (
-            if l.size == 23. {
-                0
-            } else if !full && cols == 2 && l.x >= width * 0.502 {
-                2
-            } else {
-                1
-            },
-            l.y.round() as i32,
-            l.x as i32,
-        )
-    });
-    // Two parallel lists under one title follow both introductory columns.
-    if lines
-        .iter()
-        .filter(|l| l.size == 8.5 && l.text == "Pronunciation")
-        .count()
-        == 2
-    {
-        lines.sort_by_key(|l| l.size == 8.5 || (l.size == 12. && l.text == "Pronunciation Guide"));
-        let mut right = false;
-        lines.retain(|l| {
-            if l.size == 8.5 && l.text == "Name" && l.x > width / 2. {
-                right = true;
-            }
-            !(right && l.size == 8.5 && matches!(l.text.as_str(), "Name" | "Pronunciation"))
-        });
-    }
-    let cap = lines.iter().find(|l| l.size > 45.).map(|l| l.text.clone());
-    lines.retain(|l| {
-        l.size < 40.
-            && l.size != 20.5
-            && !l.text.is_empty()
-            && !(l.y < 85.
-                && l.size == 16.
-                && (l.text.starts_with("chapter ") || l.text.starts_with("appendix ")))
-    });
-    if let Some(c) = cap
-        && let Some(l) = lines.iter_mut().find(|l| l.size == 9.5 && l.x < 150.)
-    {
-        if c == "A" && l.text.starts_with(['p', 's']) {
-            l.text.insert(0, ' ')
-        }
-        l.text.insert_str(0, &c)
-    }
     if s.minor.contains(&p) {
         minor_rows(lines);
     }
@@ -540,7 +265,7 @@ pub fn order(
             .count();
         lines[side..r + count].rotate_right(count);
     }
-    event_cards(lines);
+    event_cards(lines, None);
     chapter_flowchart(lines);
     if s.adversaries.len() == 2
         && (s.adversaries[0]..=s.adversaries[1]).contains(&p)
@@ -553,34 +278,7 @@ pub fn order(
         // A left-column tactics box belongs after the right-column biography.
         lines[side..].rotate_left(bio - side);
     }
-    let mut merged: Vec<Line> = vec![];
-    for l in lines.drain(..) {
-        if let Some(last) = merged.last_mut() {
-            if !last.block
-                && !l.block
-                && (last.y - l.y).abs() < 1.5
-                && last.size == l.size
-                && l.x > last.x
-                && (full || l.size == 8.5 || l.x - last.end < 22.)
-            {
-                last.text.push_str(if l.size == 8.5 { " | " } else { " " });
-                last.text.push_str(&l.text);
-                last.end = l.end;
-                continue;
-            }
-            if last.size == l.size
-                && matches!(l.size, 11. | 12. | 13.5 | 16. | 18.)
-                && (l.y - last.y).abs() < l.size + 4.
-                && (l.x - last.x).abs() < 12.
-            {
-                last.text.push(' ');
-                last.text.push_str(&l.text);
-                last.y = l.y;
-                continue;
-            }
-        }
-        merged.push(l)
-    }
+    let merged = crate::shared::layout::merge_lines(lines, full);
     // Wrapped table descriptions advance 12pt. A larger gap starts a new row.
     let mut results = false;
     let mut previous = 0.;

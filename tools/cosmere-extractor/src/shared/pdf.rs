@@ -9,6 +9,7 @@ use pdf_extract::{MediaBox, OutputDev, OutputError, Transform};
 use rayon::iter::ParallelIterator;
 
 struct ExtendedPlainTextOutput<'a> {
+    geometry: Option<&'a mut Geometry>,
     writer: &'a mut String,
     lines: Option<&'a mut Vec<crate::modules::Line>>,
     last_end: f64,
@@ -151,7 +152,23 @@ impl OutputDev for ExtendedPlainTextOutput<'_> {
         _color: &[f64],
         path: &pdf_extract::Path,
     ) -> Result<(), OutputError> {
+        if let Some(geometry) = self.geometry.as_deref_mut() {
+            geometry.record(_trm.post_transform(&self.flip_ctm), path);
+        }
         if let Some(icon) = super::symbols::recognize(path, self.lines.is_some()) {
+            if let Some(lines) = self.lines.as_mut()
+                && !icon.starts_with('#')
+            {
+                let pos = _trm.post_transform(&self.flip_ctm);
+                if let Some(line) = lines.iter_mut().rev().find(|l| {
+                    l.text.trim() == "Activation:"
+                        && (l.y - pos.m32).abs() < 9.
+                        && (pos.m31 - l.end).abs() < 20.
+                }) {
+                    line.text.push_str(icon);
+                    return Ok(());
+                }
+            }
             if let Some(lines) = self.lines.as_mut()
                 && icon.starts_with('#')
             {
@@ -177,6 +194,7 @@ pub fn page_text(pdf: &Pdf, page_num: u32) -> Result<String, OutputError> {
     let mut s = String::new();
     {
         let mut output = ExtendedPlainTextOutput {
+            geometry: None,
             writer: &mut s,
             lines: None,
             fonts: Default::default(),
@@ -285,6 +303,49 @@ fn collect_fonts<'a>(
 }
 
 pub fn lines(pdf: &Pdf, n: u32) -> Result<Vec<crate::modules::Line>, OutputError> {
+    positioned(pdf, n, None)
+}
+#[derive(Default)]
+pub struct Geometry {
+    pub boxes: Vec<(f64, f64, f64, f64)>,
+    pub segments: Vec<((f64, f64), (f64, f64))>,
+}
+impl Geometry {
+    fn record(&mut self, t: Transform, path: &pdf_extract::Path) {
+        use pdf_extract::PathOp::*;
+        let point = |x, y| {
+            let p = t.transform_point(euclid::point2(x, y));
+            (p.x, p.y)
+        };
+        let mut prev = None;
+        for op in &path.ops {
+            match *op {
+                Rect(x, y, w, h) if (80.0..180.0).contains(&w) && h > 22. => {
+                    let (x1, y1) = point(x, y);
+                    let (x2, y2) = point(x + w, y + h);
+                    self.boxes
+                        .push((x1.min(x2), y1.min(y2), x1.max(x2), y1.max(y2)));
+                }
+                MoveTo(x, y) => prev = Some(point(x, y)),
+                LineTo(x, y) => {
+                    let b = point(x, y);
+                    if let Some(a) = prev
+                        && ((a.0 - b.0).abs() < 0.1 || (a.1 - b.1).abs() < 0.1)
+                    {
+                        self.segments.push((a, b));
+                    }
+                    prev = Some(b);
+                }
+                _ => prev = None,
+            }
+        }
+    }
+}
+pub fn positioned(
+    pdf: &Pdf,
+    n: u32,
+    geometry: Option<&mut Geometry>,
+) -> Result<Vec<crate::modules::Line>, OutputError> {
     let mut fonts = vec![];
     if let Some(page) = pdf.pages().get(n.wrapping_sub(1) as usize)
         && let Some(content) = page.page_stream()
@@ -294,6 +355,7 @@ pub fn lines(pdf: &Pdf, n: u32) -> Result<Vec<crate::modules::Line>, OutputError
     let mut ls = vec![];
     let mut s = String::new();
     let mut out = ExtendedPlainTextOutput {
+        geometry,
         writer: &mut s,
         lines: Some(&mut ls),
         fonts: fonts.into_iter(),

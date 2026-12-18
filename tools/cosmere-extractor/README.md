@@ -9,10 +9,30 @@ cargo build --release --locked --manifest-path tools/cosmere-extractor/Cargo.tom
 $extractor = '.\tools\cosmere-extractor\target\release\cosmere-extractor.exe'
 
 & $extractor statblocks --pdf 'sourcebooks/Stormlight World Guide.pdf'
+& $extractor handbook --pdf 'sourcebooks/Stormlight Handbook.pdf'
+& $extractor extract --all
 & $extractor module --pdf sourcebooks/Stonewalkers.pdf
 & $extractor module --pdf 'sourcebooks/Stormlight Scenarios.pdf'
 & $extractor validate --out-dir modules --strict
 ```
+
+## Handbook notes
+
+Run `extract --all` from a folder containing `sourcebooks/` to process the supported Handbook before Stonewalkers and Stormlight Scenarios. The standalone `handbook` command accepts `--chapter`, `--pages`, `--profile`, `--config`, `--strict` and `--out-dir`. Start with a full run into a clean destination. Back up an older extraction before switching layouts because regeneration leaves obsolete files in place.
+
+Open `Handbooks/Stormlight Handbook/Stormlight Handbook.md`. Each Path or Surge note contains its talent tree and individual talent headings. Ancestry talents share a separate note. Generic sections stay inside their chapter, step or path by default. Referenced sections get their own note unless the profile sets their heading to `inline`. Use `standalone` to keep an unreferenced section separate.
+
+`Chapters/Glossary and Index.md` links directly to corresponding notes and headings, including titles with action costs or qualifying text. Other entries link to printed page references in the source PDF. An explicitly labeled index page is the fallback when the book gives no rule page.
+
+`Rules/Items/Equipment.md` keeps ordinary purchases in a single table. Rows with descriptions link to individual Item notes. Weapons, armor and fabrials also have linked notes. Variants share an item file with one heading per table row. Actions and skills use plain filenames with the activation or attribute in the body.
+
+The Handbook profile maps illustrations by PDF page and image object number to a filename and target rule. Check both against a rendered page when adding an edition. For event cards with drawn slots, specify the verified count in `event_slots`.
+
+Rule IDs stay in memory by default. A standalone Module run reads filenames, aliases and Markdown headings from Handbooks/ or the configured references.handbooks directory. Character creation dependencies are wikilinks. A page selection regenerates the complete file containing each selected heading.
+
+For a local multi-book session, pass --registry to handbook, extract --all or module. Full Handbook runs write one replaceable YAML file per source in Handbooks/.cosmere-registry/. It holds IDs, names, settings, types and destinations, with no rule bodies. Subsequent runs with the flag load the files and check destinations against the vault. Partial runs leave the cache unchanged. The directory is ignored by Git. Delete it after the session to discard all cached IDs. Keep extracted notes and reports local too.
+
+Repeated names are resolved at the point of use. Setting, preferred rule targets and nearby qualifiers distinguish overlapping names. Unresolved references stay plain and appear in the report. Tree diagrams use the written prerequisites. Reviewed differences between the printed diagram and the text appear in the local extraction report.
 
 Cargo downloads dependencies on the first build. Extraction itself runs offline. The old standalone executable has been retired. To migrate a statblock command, replace its executable with `cosmere-extractor statblocks` and keep the original flags.
 
