@@ -468,7 +468,7 @@ fn action_costs_are_independent_of_chapter() {
 #[test]
 fn local_handbook_boundaries() -> Result<()> {
     let file =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../sourcebooks/Stormlight Handbook.pdf");
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../sourcebooks/Stormlight Handbook.pdf");
     if std::env::var_os("COSMERE_TEST_BOOKS").is_none() || !file.is_file() {
         return Ok(());
     }

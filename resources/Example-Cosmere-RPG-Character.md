@@ -2,7 +2,7 @@
 statblock: inline
 ---
 ```statblock
-layout: Plotweaver Character
+layout: Cosmere RPG Character
 name: New Character
 level: 1
 ancestry: Human

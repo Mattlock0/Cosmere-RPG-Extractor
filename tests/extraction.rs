@@ -1,11 +1,11 @@
-use cosmere_extractor::modules::{Line, config::settings, layout::*};
+use cosmere_rpg_extractor::modules::{Line, config::settings, layout::*};
 use std::{
     fs,
     path::{Path, PathBuf},
     process::Command,
 };
 fn run(args: &[&str], cwd: &Path) -> std::process::Output {
-    Command::new(env!("CARGO_BIN_EXE_cosmere-extractor"))
+    Command::new(env!("CARGO_BIN_EXE_cosmere-rpg-extractor"))
         .args(args)
         .current_dir(cwd)
         .output()
@@ -71,7 +71,7 @@ fn synthetic_pipeline() {
     assert!(!chapter.contains("[[sourcebooks/Demo.pdf#page="));
     assert!(!chapter.contains("\nid:") && !chapter.contains("rule-id:"));
     assert!(!dir.join("Handbooks/.cosmere-registry").exists());
-    let rules = cosmere_extractor::handbook::Lookup::scan(&dir.join("Handbooks"))
+    let rules = cosmere_rpg_extractor::handbook::Lookup::scan(&dir.join("Handbooks"))
         .unwrap()
         .resolve("North", &mut vec![]);
     assert_eq!(
@@ -107,7 +107,7 @@ fn synthetic_pipeline() {
         let records = fs::read_to_string(file).unwrap();
         assert!(records.contains(".section.arrive") && !records.contains("## Arrive"));
     }
-    let index = cosmere_extractor::handbook::Lookup::load(&dir.join("Handbooks")).unwrap();
+    let index = cosmere_rpg_extractor::handbook::Lookup::load(&dir.join("Handbooks")).unwrap();
     assert_eq!(index.candidates("North").0["arrive"], rules["arrive"]);
     assert!(index.candidates("South").0["arrive"].contains("Another Manual/"));
     let args = [
@@ -324,7 +324,7 @@ fn local_books() {
             assert!(pixels[(16 * 270 + 232) * 4 + 3] < 10);
             assert!(pixels[(120 * 270 + 130) * 4 + 3] > 240);
             let item = fs::read_to_string(module.join("Items/Raysium Knife.md")).unwrap();
-            assert!(item.contains("---\n```statblock\nlayout: Plotweaver Item\n"));
+            assert!(item.contains("---\n```statblock\nlayout: Cosmere RPG Item\n"));
             assert!(item.contains("damage_die: 1d4\ndamage_type: keen\nrange: Melee"));
             assert!(item.contains("expert_traits:\n- Offhand\n- Thrown [20/60]"));
             assert!(!item.contains("aliases:"));

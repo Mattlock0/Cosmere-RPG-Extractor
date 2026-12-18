@@ -38,7 +38,7 @@ impl Beast {
 
     fn into_obsidian_yaml(self) -> String {
         format!(
-            "layout: Plotweaver Adversary\n{}",
+            "layout: Cosmere RPG Adversary\n{}",
             self.update_for_obsidian().to_yaml()
         )
     }
@@ -79,11 +79,11 @@ actions
         scout
             .clone()
             .into_obsidian_frontmatter()
-            .starts_with("---\nstatblock: true\nlayout: Plotweaver Adversary\n")
+            .starts_with("---\nstatblock: true\nlayout: Cosmere RPG Adversary\n")
     );
     let inline = scout.into_obsidian_inline();
     assert!(inline.starts_with(
-        "---\nstatblock: inline\n---\n```statblock\nlayout: Plotweaver Adversary\nname: Scout\n"
+        "---\nstatblock: inline\n---\n```statblock\nlayout: Cosmere RPG Adversary\nname: Scout\n"
     ));
     assert!(
         inline.ends_with("  desc: Look closely.\nopportunity: null\ncomplication: null\n```\n")

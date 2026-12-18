@@ -1,7 +1,7 @@
 use anyhow::{Result, ensure};
 use clap::{Args, Parser, Subcommand};
-use cosmere_extractor::handbook::{self, Lookup, Selection};
-use cosmere_extractor::{
+use cosmere_rpg_extractor::handbook::{self, Lookup, Selection};
+use cosmere_rpg_extractor::{
     modules::validate::validate,
     modules::{config::*, layout::*, *},
     shared::pdf::lines,
@@ -130,8 +130,11 @@ fn repo() -> Option<PathBuf> {
         .flatten()
     {
         for d in p.ancestors() {
-            if d.join("tools/cosmere-extractor/Cargo.toml").is_file() {
-                return Some(d.join("reports/cosmere-extractor"));
+            if d.join("Cargo.toml").is_file()
+                && d.join("src/cli.rs").is_file()
+                && d.join("src/lib.rs").is_file()
+            {
+                return Some(d.join("reports"));
             }
         }
     }

@@ -1,12 +1,12 @@
-# cosmere-extractor
+# cosmere-rpg-extractor
 
 A native Rust CLI and library for Cosmere RPG adversaries and Obsidian adventures. Supply local PDFs. Run these PowerShell commands from the repository root.
 
 ## Build and extract
 
 ```powershell
-cargo build --release --locked --manifest-path tools/cosmere-extractor/Cargo.toml
-$extractor = '.\tools\cosmere-extractor\target\release\cosmere-extractor.exe'
+cargo build --release --locked
+$extractor = '.\target\release\cosmere-rpg-extractor.exe'
 
 & $extractor statblocks --pdf 'sourcebooks/Stormlight World Guide.pdf'
 & $extractor handbook --pdf 'sourcebooks/Stormlight Handbook.pdf'
@@ -36,7 +36,7 @@ Repeated names are resolved at the point of use. Setting, preferred rule targets
 
 Cargo downloads dependencies on the first build. Extraction itself runs offline. The old standalone executable has been retired. To migrate a statblock command, replace its executable with `cosmere-extractor statblocks` and keep the original flags.
 
-The default statblock format is `obsidian-inline`. Other formats are `obsidian-frontmatter`, `yaml` and `raw`. Use `--pages stonewalkers` (136–170), `--pages stormlight-worldguide` (191–269) or a physical PDF range such as `--pages 136-138,140`. The two presets are detected automatically. For rendered statistics import the [Plotweaver Adversary layout](../statblock-layouts/Plotweaver-Adversary.json) into Fantasy Statblocks. Adventure notes use native Obsidian features.
+The default statblock format is `obsidian-inline`. Other formats are `obsidian-frontmatter`, `yaml` and `raw`. Use `--pages stonewalkers` (136–170), `--pages stormlight-worldguide` (191–269) or a physical PDF range such as `--pages 136-138,140`. The two presets are detected automatically. For rendered statistics import the [Cosmere RPG Adversary layout](resources/Cosmere-RPG-Adversary.json) into Fantasy Statblocks. Adventure notes use native Obsidian features.
 
 ## Output
 
@@ -46,7 +46,7 @@ Start with `modules/Stonewalkers/Stonewalkers.md`. For a collection, the book fo
 
 Generated paths are overwritten on every run. Store GM notes separately. Obsolete files remain on disk. Module extraction regenerates adversary statblocks by default for books with a known or configured adversary range. Use `--statblocks-dir` to choose a destination or `--no-statblocks` to reuse existing notes. The previous `--extract-statblocks` flag remains supported.
 
-Import the [Plotweaver Item layout](../statblock-layouts/Plotweaver-Item.json) into Fantasy Statblocks for item notes. The inline block includes the description and any named unique traits, along with their introductory and closing text. Missing prices and weights display as an em dash. Conditional fields appear only when supplied by the book.
+Import the [Cosmere RPG Item layout](resources/Cosmere-RPG-Item.json) into Fantasy Statblocks for item notes. The inline block includes the description and any named unique traits, along with their introductory and closing text. Missing prices and weights display as an em dash. Conditional fields appear only when supplied by the book.
 
 Illustrations with a PDF soft mask are exported as PNGs with the source transparency. Unmasked JPEG illustrations retain the original JPEG stream. Other supported images and maps use lossless PNGs at native dimensions. Review images before sharing them. A module gets galleries only for the asset types it contains. Modules without assets have no Assets folder.
 
@@ -87,22 +87,22 @@ Page keys are physical PDF pages starting at one. The offset converts those to p
 & $extractor inspect --pdf sourcebooks/Stonewalkers.pdf --pages 23,32
 & $extractor module --pdf sourcebooks/Stonewalkers.pdf --chapter 1
 & $extractor module --pdf sourcebooks/Stonewalkers.pdf --pages 23-26
-& $extractor review --report reports/cosmere-extractor/Stonewalkers.md --config cosmere.local.yaml
+& $extractor review --report reports/Stonewalkers.md --config cosmere.local.yaml
 & $extractor module --pdf sourcebooks/Stonewalkers.pdf --config cosmere.local.yaml --strict
 ```
 
 Partial runs regenerate matching complete scene notes and required maps. Start with a full run for complete navigation. Chapter selection includes the chapter note. Physical page selection skips aggregate indexes. Both modes analyze the book to resolve links.
 
-The CLI searches ancestors of the working directory and executable for this repository. Reports default to `reports/cosmere-extractor/` in the repository. Use `--report-dir` to choose another directory outside the module output. Without a repository or explicit destination, diagnostics go to the terminal. Review accepts lines such as `symbols U+E001=Special` or `aliases scouts=Scout`. A blank line saves the YAML file. Rerun extraction to apply it.
+The CLI searches ancestors of the working directory and executable for this repository. Reports default to `reports/` in the repository. Use `--report-dir` to choose another directory outside the module output. Without a repository or explicit destination, diagnostics go to the terminal. Review accepts lines such as `symbols U+E001=Special` or `aliases scouts=Scout`. A blank line saves the YAML file. Rerun extraction to apply it.
 
 Strict mode returns failure for reported warnings. Validation checks files, heading destinations and duplicate scene image embeds. It cannot certify transcription accuracy, semantic link matches, typography, table grouping or image suitability. Unknown vector artwork can be indistinguishable from decorations. Image-only PDFs require a separate OCR workflow.
 
 ## Tests
 
 ```powershell
-cargo test --release --locked --manifest-path tools/cosmere-extractor/Cargo.toml
+cargo test --release --locked
 $env:COSMERE_TEST_BOOKS = '1'
-cargo test --release --locked --manifest-path tools/cosmere-extractor/Cargo.toml --test extraction
+cargo test --release --locked --test extraction
 ```
 
 Synthetic tests need no sourcebooks. The second command enables local adventure checks when the PDFs exist under `sourcebooks/`. The original opt-in statblock snapshot harness remains in `src/test_copyrighted.rs`. Keep PDFs, extracted content, local snapshots and personal vault settings out of version control.

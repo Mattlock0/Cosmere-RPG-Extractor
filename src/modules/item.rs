@@ -132,7 +132,7 @@ impl Item {
             item: &'a Item,
         }
         yaml_serde::to_string(&Block {
-            layout: "Plotweaver Item",
+            layout: "Cosmere RPG Item",
             name,
             item: self,
         })
@@ -156,7 +156,7 @@ fn item_fields_end_before_prose() {
     assert_eq!(item.traits, ["Heavy", "Unique"]);
     let yaml = item.yaml("Coat: Winter").unwrap();
     assert!(!yaml.contains("damage_die"));
-    assert!(yaml.contains("layout: Plotweaver Item"));
+    assert!(yaml.contains("layout: Cosmere RPG Item"));
 }
 
 #[test]
