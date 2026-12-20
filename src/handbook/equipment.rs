@@ -62,6 +62,12 @@ pub(super) fn collect(parent: &mut Entry) -> Vec<Entry> {
         else {
             return false;
         };
+        let desc = paragraphs.join(" ").replace('*', "");
+        let value = yaml_serde::to_string(&desc).expect("plain description");
+        item.body = item.body.replace(
+            "description: ''",
+            &format!("description: {}", value.trim_end()),
+        );
         item.body += "\n\n";
         item.body += &paragraphs.join("\n\n");
         if let Some(&page) = parent.description_pages.get(name) {

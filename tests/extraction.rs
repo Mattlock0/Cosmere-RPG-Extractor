@@ -66,12 +66,13 @@ fn synthetic_pipeline() {
     );
     assert!(manual.status.success(), "{manual:?}");
     let chapter =
-        fs::read_to_string(dir.join("Handbooks/Test Manual/Chapters/Navigation.md")).unwrap();
+        fs::read_to_string(dir.join("output/Handbooks/Test Manual/Chapters/Navigation.md"))
+            .unwrap();
     assert!(!chapter.contains("\ntitle:") && !chapter.contains("\n# Navigation"));
     assert!(!chapter.contains("[[sourcebooks/Demo.pdf#page="));
     assert!(!chapter.contains("\nid:") && !chapter.contains("rule-id:"));
-    assert!(!dir.join("Handbooks/.cosmere-registry").exists());
-    let rules = cosmere_rpg_extractor::handbook::Lookup::scan(&dir.join("Handbooks"))
+    assert!(!dir.join("output/Handbooks/.cosmere-registry").exists());
+    let rules = cosmere_rpg_extractor::handbook::Lookup::scan(&dir.join("output/Handbooks"))
         .unwrap()
         .resolve("North", &mut vec![]);
     assert_eq!(
@@ -103,11 +104,12 @@ fn synthetic_pipeline() {
             &dir,
         );
         assert!(result.status.success(), "{result:?}");
-        let file = dir.join(format!("Handbooks/.cosmere-registry/{book}.yaml"));
+        let file = dir.join(format!("output/Handbooks/.cosmere-registry/{book}.yaml"));
         let records = fs::read_to_string(file).unwrap();
         assert!(records.contains(".section.arrive") && !records.contains("## Arrive"));
     }
-    let index = cosmere_rpg_extractor::handbook::Lookup::load(&dir.join("Handbooks")).unwrap();
+    let index =
+        cosmere_rpg_extractor::handbook::Lookup::load(&dir.join("output/Handbooks")).unwrap();
     assert_eq!(index.candidates("North").0["arrive"], rules["arrive"]);
     assert!(index.candidates("South").0["arrive"].contains("Another Manual/"));
     let args = [
@@ -120,17 +122,17 @@ fn synthetic_pipeline() {
     ];
     let r = run(&args, &dir);
     assert!(r.status.success(), "{r:?}");
-    let path = dir.join("modules/Demo/01 - The Crossing/01 - Arrive.md");
+    let path = dir.join("output/modules/Demo/01 - The Crossing/01 - Arrive.md");
     let text = fs::read_to_string(&path).unwrap();
-    let overview = fs::read_to_string(dir.join("modules/Demo/Demo.md")).unwrap();
+    let overview = fs::read_to_string(dir.join("output/modules/Demo/Demo.md")).unwrap();
     assert!(!text.contains("\ntitle:") && !overview.contains("\ntitle:"));
     assert!(overview.contains("Demo/Assets/Maps/Maps"));
     for kind in ["Illustrations", "Handouts"] {
         assert!(!overview.contains(&format!("Assets/{kind}")));
-        assert!(!dir.join("modules/Demo/Assets").join(kind).exists());
+        assert!(!dir.join("output/modules/Demo/Assets").join(kind).exists());
     }
     assert_eq!(
-        text.matches("![[Demo/Assets/Maps/Map 1 - Camp.png]]")
+        text.matches("![[modules/Demo/Assets/Maps/Map 1 - Camp.png]]")
             .count(),
         1
     );
@@ -141,7 +143,7 @@ fn synthetic_pipeline() {
             .unwrap()
             .contains("Guidance.")
     );
-    let image = fs::read(dir.join("modules/Demo/Assets/Maps/Map 1 - Camp.png")).unwrap();
+    let image = fs::read(dir.join("output/modules/Demo/Assets/Maps/Map 1 - Camp.png")).unwrap();
     let mut decoder = png::Decoder::new(std::io::Cursor::new(image))
         .read_info()
         .unwrap();
@@ -150,10 +152,10 @@ fn synthetic_pipeline() {
     assert_eq!((info.width, info.height), (120, 120));
     assert_eq!(data, [255, 0, 0].repeat(14400));
     fs::write(&path, "edit").unwrap();
-    fs::write(dir.join("modules/Demo/old.md"), "old").unwrap();
+    fs::write(dir.join("output/modules/Demo/old.md"), "old").unwrap();
     assert!(run(&args, &dir).status.success());
     assert_eq!(fs::read_to_string(path).unwrap(), text);
-    assert!(dir.join("modules/Demo/old.md").exists());
+    assert!(dir.join("output/modules/Demo/old.md").exists());
     assert!(dir.join("diagnostics/Demo.md").exists());
     assert!(
         run(
@@ -172,7 +174,7 @@ fn synthetic_pipeline() {
         .success()
     );
     assert!(
-        fs::read_to_string(dir.join("statblocks/1.txt"))
+        fs::read_to_string(dir.join("output/statblocks/1.txt"))
             .unwrap()
             .contains("Guidance.")
     );

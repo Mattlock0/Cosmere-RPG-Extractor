@@ -39,7 +39,10 @@ impl Glossary {
         let mut references = BTreeMap::new();
         for (i, n) in notes.iter().enumerate() {
             if n.kind == "term" {
-                for (label, text) in parts(&n.body) {
+                for (label, text) in std::iter::once(&n.body)
+                    .chain(&n.subentries)
+                    .flat_map(|t| parts(t))
+                {
                     if let Some(p) = pages(&text) {
                         references
                             .entry(normalized(&label))
@@ -65,7 +68,61 @@ impl Glossary {
         pdf: &str,
         s: &Settings,
     ) -> String {
-        if let Some(indices) = self.targets.get(&normalized(&term.title)) {
+        let mut result = self.resolve(term, link, notes, pdf, s);
+        for sub in &term.subentries {
+            let Some((title, _)) = sub.split_once(':') else {
+                continue;
+            };
+            let title = title.replace('*', "");
+            let mut child = Entry::new(&title, "term", term.ch, term.start, "");
+            child.body = sub.clone();
+            result += &format!(
+                "\n- **{}** — {}",
+                title.trim(),
+                self.resolve(&child, link, notes, pdf, s)
+            );
+        }
+        result
+    }
+    fn resolve(
+        &self,
+        term: &Entry,
+        link: &impl Fn(usize) -> String,
+        notes: &[Entry],
+        pdf: &str,
+        s: &Settings,
+    ) -> String {
+        let query = normalized(&term.title);
+        let citations = parts(&term.body).next().and_then(|(_, body)| pages(&body));
+        let cited = |i: usize| {
+            citations.as_ref().is_some_and(|refs| {
+                refs.split(',').any(|range| {
+                    let mut ends = range
+                        .trim()
+                        .split(['–', '-'])
+                        .filter_map(|n| n.parse::<u32>().ok());
+                    let Some(start) = ends.next() else {
+                        return false;
+                    };
+                    let end = ends.next().unwrap_or(start);
+                    notes[i].start <= end + s.offset
+                        && notes[i].end.max(notes[i].start) >= start + s.offset
+                })
+            })
+        };
+        let mut indices = self.targets.get(&query).cloned().unwrap_or_default();
+        if indices.iter().all(|&i| !cited(i))
+            && let Some(plural) = self.targets.get(&format!("{query}s"))
+        {
+            indices.extend(plural.iter().copied().filter(|&i| cited(i)));
+        }
+        if indices.iter().any(|&i| cited(i))
+            || indices.len() > 1 && citations.is_some()
+            || matches!(query.as_str(), "deflect value" | "invested")
+        {
+            indices.retain(|&i| cited(i));
+        }
+        if !indices.is_empty() {
             return indices
                 .iter()
                 .map(|&i| {

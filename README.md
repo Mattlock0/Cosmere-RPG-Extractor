@@ -1,6 +1,6 @@
 # cosmere-rpg-extractor
 
-A native Rust CLI and library for Cosmere RPG adversaries and Obsidian adventures. Supply local PDFs. Run these PowerShell commands from the repository root.
+A native Rust CLI and library for extracting Cosmere RPG handbooks, adversaries and adventures into Obsidian. Supply local PDFs. Run these PowerShell commands from the repository root.
 
 ## Build and extract
 
@@ -8,29 +8,39 @@ A native Rust CLI and library for Cosmere RPG adversaries and Obsidian adventure
 cargo build --release --locked
 $extractor = '.\target\release\cosmere-rpg-extractor.exe'
 
-& $extractor statblocks --pdf 'sourcebooks/Stormlight World Guide.pdf'
-& $extractor handbook --pdf 'sourcebooks/Stormlight Handbook.pdf'
+& $extractor statblocks --pdf 'copyrighted/Stormlight World Guide.pdf'
+& $extractor handbook --pdf 'copyrighted/Stormlight Handbook.pdf'
 & $extractor extract --all
-& $extractor module --pdf sourcebooks/Stonewalkers.pdf
-& $extractor module --pdf 'sourcebooks/Stormlight Scenarios.pdf'
-& $extractor validate --out-dir modules --strict
+& $extractor module --pdf copyrighted/Stonewalkers.pdf
+& $extractor module --pdf 'copyrighted/Stormlight Scenarios.pdf'
+& $extractor validate --out-dir output/modules --vault-root output --strict
 ```
+
+## Official errata
+
+The extractor uses the [publisher’s Cosmere RPG errata](https://www.cosmererpg.com/errata). Cargo builds and CLI extraction runs check the page with system curl, with a seven-second timeout. An unavailable site, missing curl or unrecognized publisher revision produces a warning even in strict mode. No PDF, note or registry data leaves the computer.
+
+The bundled v1.03 corrections cover the Stormlight Handbook, Stonewalkers, Stormlight Scenarios and supported adversary statblocks. Extraction applies reviewed corrections locally before rendering links, talent trees and statblocks. The source PDFs, original page embeds and raw text exports remain unchanged. The website check never installs new rules. When a revision changes, review the new entries against the affected books and update the matching rules and tests in `src/errata.rs` before changing the version in `src/errata_site.rs`.
 
 ## Handbook notes
 
-Run `extract --all` from a folder containing `sourcebooks/` to process the supported Handbook before Stonewalkers and Stormlight Scenarios. The standalone `handbook` command accepts `--chapter`, `--pages`, `--profile`, `--config`, `--strict` and `--out-dir`. Start with a full run into a clean destination. Back up an older extraction before switching layouts because regeneration leaves obsolete files in place.
+Run `extract --all` from a folder containing `copyrighted/` to process the supported Handbook before Stonewalkers and Stormlight Scenarios. The standalone `handbook` command accepts `--chapter`, `--pages`, `--profile`, `--config`, `--strict` and `--out-dir`. Start with a full run into a clean destination. Back up an older extraction before switching layouts because regeneration leaves obsolete files in place.
 
-Open `Handbooks/Stormlight Handbook/Stormlight Handbook.md`. Each Path or Surge note contains its talent tree and individual talent headings. Ancestry talents share a separate note. Generic sections stay inside their chapter, step or path by default. Referenced sections get their own note unless the profile sets their heading to `inline`. Use `standalone` to keep an unreferenced section separate.
+Open `output/Handbooks/Stormlight Handbook/Stormlight Handbook.md`. Each Path or Surge note contains its talent tree and individual talent headings. Ancestry talents share a separate note. Generic sections stay inside their chapter, step or path by default. Referenced sections get their own note unless the profile sets their heading to `inline`. Use `standalone` to keep an unreferenced section separate.
 
 `Chapters/Glossary and Index.md` links directly to corresponding notes and headings, including titles with action costs or qualifying text. Other entries link to printed page references in the source PDF. An explicitly labeled index page is the fallback when the book gives no rule page.
 
 `Rules/Items/Equipment.md` keeps ordinary purchases in a single table. Rows with descriptions link to individual Item notes. Weapons, armor and fabrials also have linked notes. Variants share an item file with one heading per table row. Actions and skills use plain filenames with the activation or attribute in the body.
 
+The extractor reads each rectangle in `table_regions` independently. Coordinates are PDF points from the top left. Set column cuts just before each column after the first. Use `source_panels` for connected graphics whose relationships require the original page. Optional `card_columns` preserve the searchable text of boxed clues alongside the diagram. Keep the source PDF in the vault under `sourcebooks/` for diagrams and worked sheets.
+
+To include the local Handbook in the release tests, set `$env:COSMERE_TEST_BOOKS='1'` and run `cargo test --release --locked` from the repository root with the PDF in `copyrighted/`. After extracting, check the generated tables and diagrams against their source pages. Strict validation detects broken destinations and empty tables but cannot verify the meaning of every link.
+
 The Handbook profile maps illustrations by PDF page and image object number to a filename and target rule. Check both against a rendered page when adding an edition. For event cards with drawn slots, specify the verified count in `event_slots`.
 
-Rule IDs stay in memory by default. A standalone Module run reads filenames, aliases and Markdown headings from Handbooks/ or the configured references.handbooks directory. Character creation dependencies are wikilinks. A page selection regenerates the complete file containing each selected heading.
+Rule IDs stay in memory by default. A standalone Module run reads filenames, aliases and Markdown headings from output/Handbooks/ or the configured references.handbooks directory. Character creation dependencies are wikilinks. A page selection regenerates the complete file containing each selected heading.
 
-For a local multi-book session, pass --registry to handbook, extract --all or module. Full Handbook runs write one replaceable YAML file per source in Handbooks/.cosmere-registry/. It holds IDs, names, settings, types and destinations, with no rule bodies. Subsequent runs with the flag load the files and check destinations against the vault. Partial runs leave the cache unchanged. The directory is ignored by Git. Delete it after the session to discard all cached IDs. Keep extracted notes and reports local too.
+For a local multi-book session, pass --registry to handbook, extract --all or module. Full Handbook runs write one replaceable YAML file per source in output/Handbooks/.cosmere-registry/. It holds IDs, names, settings, types and destinations, with no rule bodies. Subsequent runs with the flag load the files and check destinations against the vault. Partial runs leave the cache unchanged. The directory is ignored by Git. Delete it after the session to discard all cached IDs. Keep extracted notes and reports local too.
 
 Repeated names are resolved at the point of use. Setting, preferred rule targets and nearby qualifiers distinguish overlapping names. Unresolved references stay plain and appear in the report. Tree diagrams use the written prerequisites. Reviewed differences between the printed diagram and the text appear in the local extraction report.
 
@@ -40,9 +50,9 @@ The default statblock format is `obsidian-inline`. Other formats are `obsidian-f
 
 ## Output
 
-Run from the directory containing `sourcebooks/` and include that folder in the vault for PDF references. Italic book titles link to available books or module notes. Bold adversaries and bold italic items use matching statblocks, with Handbook page references for configured equipment without a note. Stonewalkers uses book-specific table columns and Mermaid diagrams for the chapter overview and the battle. Event cards become checklists.
+Run from the directory containing `copyrighted/` and include that folder in the vault for PDF references. Italic book titles link to available books or module notes. Bold adversaries and bold italic items use matching statblocks, with Handbook page references for configured equipment without a note. Stonewalkers uses book-specific table columns and Mermaid diagrams for the chapter overview and the battle. Event cards become checklists.
 
-Start with `modules/Stonewalkers/Stonewalkers.md`. For a collection, the book folder contains its introduction and a subfolder per adventure. For example, `modules/Stormlight Scenarios/Stormlight Scenarios.md` links to seven adventures. By default put the contents of `modules/` at the vault root and the shared `statblocks/` folder alongside them. Configure a vault root to generate longer vault-relative links.
+Start with `output/modules/Stonewalkers/Stonewalkers.md`. For a collection, the book folder contains its introduction and a subfolder per adventure. For example, `modules/Stormlight Scenarios/Stormlight Scenarios.md` links to seven adventures. Open `output/` as the vault root. Module adversaries are stored in each book’s `Adversaries/` folder. The standalone `statblocks` command writes to `output/statblocks/`. Configure a vault root to generate longer vault-relative links.
 
 Generated paths are overwritten on every run. Store GM notes separately. Obsolete files remain on disk. Module extraction regenerates adversary statblocks by default for books with a known or configured adversary range. Use `--statblocks-dir` to choose a destination or `--no-statblocks` to reuse existing notes. The previous `--extract-statblocks` flag remains supported.
 
@@ -84,11 +94,11 @@ Page keys are physical PDF pages starting at one. The offset converts those to p
 ## Inspection and diagnostics
 
 ```powershell
-& $extractor inspect --pdf sourcebooks/Stonewalkers.pdf --pages 23,32
-& $extractor module --pdf sourcebooks/Stonewalkers.pdf --chapter 1
-& $extractor module --pdf sourcebooks/Stonewalkers.pdf --pages 23-26
+& $extractor inspect --pdf copyrighted/Stonewalkers.pdf --pages 23,32
+& $extractor module --pdf copyrighted/Stonewalkers.pdf --chapter 1
+& $extractor module --pdf copyrighted/Stonewalkers.pdf --pages 23-26
 & $extractor review --report reports/Stonewalkers.md --config cosmere.local.yaml
-& $extractor module --pdf sourcebooks/Stonewalkers.pdf --config cosmere.local.yaml --strict
+& $extractor module --pdf copyrighted/Stonewalkers.pdf --config cosmere.local.yaml --strict
 ```
 
 Partial runs regenerate matching complete scene notes and required maps. Start with a full run for complete navigation. Chapter selection includes the chapter note. Physical page selection skips aggregate indexes. Both modes analyze the book to resolve links.

@@ -23,6 +23,10 @@ pub struct Item {
     category: Option<String>,
     weight: Option<String>,
     price: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    charges: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    damage: Option<String>,
     traits: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     skill: Option<String>,
@@ -107,11 +111,19 @@ impl Item {
         let list = || value.split(',').map(|v| v.trim().to_owned()).collect();
         match label.trim().to_ascii_lowercase().as_str() {
             "weight" => self.weight = Some(value.into()),
-            "price" | "cost" => self.price = Some(value.into()),
+            "charges" => self.charges = Some(value.into()),
+            "purchase price" | "price" | "cost" => self.price = Some(value.into()),
             "traits" => self.traits = list(),
             "expert traits" => self.expert_traits = list(),
             "skill" => self.skill = Some(value.into()),
             "damage" => {
+                if !value.split_whitespace().next().is_some_and(|v| {
+                    v.split_once('d')
+                        .is_some_and(|(a, b)| a.parse::<u32>().is_ok() && b.parse::<u32>().is_ok())
+                }) {
+                    self.damage = Some(value.into());
+                    return true;
+                }
                 let mut parts = value.splitn(2, char::is_whitespace);
                 self.damage_die = parts.next().map(String::from);
                 self.damage_type = parts.next().map(|s| s.trim().into());

@@ -19,6 +19,15 @@ pub fn range(spec: &str, len: usize) -> Result<Vec<u32>> {
     Ok(v)
 }
 pub fn stats(pdf: &Pdf, spec: &str, out: &Path, format: Format) -> Result<()> {
+    stats_for_source(pdf, spec, out, format, spec)
+}
+pub fn stats_for_source(
+    pdf: &Pdf,
+    spec: &str,
+    out: &Path,
+    format: Format,
+    source: &str,
+) -> Result<()> {
     let v =
         range(spec, pdf.pages().len()).context("Use --pages for an unknown statblock source")?;
     fs::create_dir_all(out)?;
@@ -28,7 +37,8 @@ pub fn stats(pdf: &Pdf, spec: &str, out: &Path, format: Format) -> Result<()> {
             fs::write(out.join(format!("{n}.txt")), text)?;
             continue;
         }
-        for b in parse_page(&text) {
+        for mut b in parse_page(&text) {
+            crate::errata::adversary(source, &mut b);
             let name = safe(&b.name);
             let (ext, data) = match format {
                 Format::Yaml => ("yaml", b.to_yaml()),

@@ -2,15 +2,12 @@ extends: cosmere
 title: Stormlight Handbook
 setting: Stormlight
 # Adventure targets that don't have an inline reference in this Handbook.
-# Printed cards differ from their written talent entries in this edition.
+# Official corrections are applied before checking printed card connections.
 diagram_aliases:
   Overwhelm with Details: Overwhelm With Detail
-# [visual parent, child, written parent]
-diagram_discrepancies:
-  - [Inescapable Spark, Unleashed Entropy, Spark Sending]
 preferred_rules:
   actions: "Combat#Actions"
-  actions and reactions: "Combat#Actions and Reactions (2)"
+  actions and reactions: "Combat#Actions and Reactions"
   advancing goals: "Goals and Rewards#Advancing Goals"
   chull: "Animal Companions#Chull"
   horse: "Animal Companions#Horse"
@@ -185,7 +182,55 @@ table_columns:
   289: [97,199]
   361: [378,427,458,488,520]
 # PDF rectangles in points, followed by the column boundaries within each table.
+worked_sheets: {4: 23, 7: 26}
+plot_die_page: 12
+# Read within each box down the column. The page embed preserves cross-links.
+card_columns:
+  332: [220, 390]
+source_panels:
+  36: [0, 40, 612, 735]
+  193: [308, 345, 560, 725]
+  332: [0, 200, 612, 735]
 table_regions:
+  274:
+    - {bounds: [50,160,300,515], columns: [126]}
+    - {bounds: [310,150,560,380], columns: [345,462]}
+  288:
+    - {bounds: [310,180,560,245], columns: [360]}
+  317:
+    - {bounds: [50,310,300,735], columns: [183]}
+  321:
+    - {bounds: [50,590,300,710], columns: [174]}
+  322:
+    - {bounds: [310,480,560,650], columns: [439]}
+  323:
+    - {bounds: [310,190,560,345], columns: [439]}
+  324:
+    - {bounds: [310,300,560,720], columns: [439]}
+    - {bounds: [50,130,300,280], columns: [179]}
+  331:
+    - {bounds: [310,430,560,645], columns: [389]}
+  54:
+    - {bounds: [310,370,560,480], columns: [380]}
+  55:
+    - {bounds: [50,270,300,380], columns: [108]}
+  193:
+    - {bounds: [50,380,300,510], columns: [144]}
+  225:
+    - {bounds: [50,415,300,505], columns: [192]}
+  254:
+    - {bounds: [310,300,560,390], columns: [370]}
+  269:
+    - {bounds: [310,390,560,600], columns: [369]}
+  270:
+    - {bounds: [50,230,300,610], columns: [84,190]}
+    - {bounds: [310,170,560,400], columns: [393]}
+  314:
+    - {bounds: [50,130,300,225], columns: [125]}
+  335:
+    - {bounds: [310,220,560,545], columns: [387]}
+  363:
+    - {bounds: [50,70,300,455], columns: [136]}
   135:
     - {bounds: [50,560,560,720], columns: [117,189,317]}
   238:
@@ -205,11 +250,15 @@ table_regions:
   285:
     - {bounds: [50,70,560,195], columns: [99,230,385]}
   287:
+    - {bounds: [50,300,300,390], columns: [99]}
+    - {bounds: [310,560,560,640], columns: [360]}
     - {bounds: [50,610,300,710], columns: [99,195]}
   300:
     - {bounds: [310,250,560,525], columns: [375]}
     - {bounds: [310,550,560,720], columns: [352,415]}
   334:
+    - {bounds: [310,150,560,450], columns: [390]}
     - {bounds: [50,560,300,730], columns: [125,169]}
   337:
+    - {bounds: [310,370,560,655], columns: [390]}
     - {bounds: [310,140,560,340], columns: [470,515]}

@@ -1,3 +1,5 @@
+pub mod errata;
+pub mod errata_site;
 pub mod handbook;
 pub mod shared;
 use shared::pdf;

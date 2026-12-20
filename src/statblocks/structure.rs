@@ -167,7 +167,7 @@ pub struct Beast {
     pub complication: Option<String>,
 }
 
-fn unwrap_pdf_lines(input: &str) -> String {
+pub(crate) fn unwrap_pdf_lines(input: &str) -> String {
     let mut text = String::with_capacity(input.len());
     for line in input.lines() {
         if line.is_empty() {

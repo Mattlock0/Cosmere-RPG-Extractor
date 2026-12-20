@@ -5,6 +5,81 @@ use crate::shared::{
     pdf::{Geometry, positioned},
 };
 
+fn card_text(mut lines: Vec<Line>, columns: &[f64]) -> String {
+    lines.sort_by_key(|l| {
+        (
+            l.size != 12.,
+            columns.partition_point(|x| *x <= l.x),
+            l.y.round() as i32,
+        )
+    });
+    let mut out = String::new();
+    let mut content = String::new();
+    for l in lines {
+        match l.size {
+            12. => out += &format!("\n\n### {}\n", plain(&l.text)),
+            11. => {
+                out += content.trim();
+                content.clear();
+                out += &format!("\n- **{}** — ", plain(&l.text));
+            }
+            9.5 => join(&mut content, &l),
+            _ => {}
+        }
+    }
+    out += content.trim();
+    out
+}
+
+fn align_faces(lines: &mut [Line]) {
+    for i in 0..lines.len() {
+        let icon = &lines[i];
+        if icon.size != 9.5 {
+            continue;
+        }
+        let expected = icon.y
+            + match icon.text.as_str() {
+                "#OPPORTUNITY#" => -0.5,
+                "#COMPLICATION#" => 6.,
+                _ => continue,
+            };
+        // Snap before the integer reading-order sort. Fractional rounding
+        // alone can put a face one line before its cost or result.
+        if let Some(baseline) = lines
+            .iter()
+            .filter(|l| {
+                l.size == 9.5
+                    && !l.text.starts_with('#')
+                    && (l.y - expected).abs() < 2.
+                    && (l.x - icon.x).abs() < 250.
+            })
+            .min_by_key(|l| {
+                (
+                    ((l.y - expected).abs() * 100.) as i32,
+                    (l.x - icon.x - 4.6).abs() as i32,
+                )
+            })
+            .map(|l| l.y)
+        {
+            lines[i].y = baseline;
+        }
+    }
+}
+
+#[test]
+fn snap_die_faces_before_sorting() {
+    let mut lines = ["spend", "#OPPORTUNITY#", "or", "#COMPLICATION#"].map(|text| Line {
+        text: text.into(),
+        size: 9.5,
+        ..Default::default()
+    });
+    for (line, y) in lines.iter_mut().zip([10.6, 11., 10.6, 5.5]) {
+        line.y = y;
+    }
+    align_faces(&mut lines);
+    assert!(lines.iter().all(|l| l.y == 10.6));
+}
+
 fn plain(s: &str) -> String {
     s.replace('*', "")
 }
@@ -55,6 +130,9 @@ fn join(body: &mut String, line: &Line) {
         }
     }
     body.push_str(t);
+    if t.starts_with("{{panel:") {
+        body.push_str("\n\n");
+    }
 }
 fn step(name: &str) -> Option<u32> {
     name.strip_prefix("Step ")?.split_once(':')?.0.parse().ok()
@@ -170,6 +248,12 @@ fn table(rows: &[Line], notes: &mut [Entry], ch: usize, p: u32, w: &mut Vec<Stri
         }
         return;
     }
+    if rows.len() == 1 {
+        w.push(format!(
+            "PDF {p} table at y={:.0} has no data rows",
+            rows[0].y
+        ));
+    }
     let header = &rows[0].text;
     let mut md = format!("\n\n| {header} |\n|{}|\n", vec![" --- "; cols].join("|"));
     let mut items = vec![];
@@ -239,7 +323,30 @@ pub(super) fn parse(pdf: &Pdf, s: &Settings, w: &mut Vec<String>) -> Result<Vec<
             !(matches!(l.size, 11. | 12.)
                 && l.fonts.iter().any(|(_, font)| font.starts_with("Plantin")))
         });
+        // Shape origins sit above or below the baseline depending on the die face.
+        align_faces(&mut ls);
         prepare(&mut ls, p, s, width.into(), height.into(), w);
+        // Preserve connected graphics as a single source embed when linear
+        // reading order would interleave independent boxes.
+        if let Some(&[x, y, right, bottom]) = s.source_panels.get(&p) {
+            let (panel, rest): (Vec<_>, Vec<_>) = ls
+                .into_iter()
+                .partition(|l| (x..=right).contains(&l.x) && (y..=bottom).contains(&l.y));
+            ls = rest;
+            let mut text = format!("{{{{panel:{p}}}}}");
+            if let Some(columns) = s.card_columns.get(&p) {
+                text.push_str(&card_text(panel, columns));
+            }
+            ls.push(Line {
+                x,
+                y,
+                size: 9.5,
+                block: true,
+                paragraph: true,
+                text,
+                ..Default::default()
+            });
+        }
         if let Some(&boundary) = s.path_overviews.get(&p) {
             let entries = overview(&mut ls, boundary);
             ensure!(
@@ -277,7 +384,16 @@ pub(super) fn parse(pdf: &Pdf, s: &Settings, w: &mut Vec<String>) -> Result<Vec<
             } else {
                 notes.push(tree)
             }
-            ls.retain(|l| !matches!(l.size, 8.5 | 10. | 21. | 24. | 14.));
+            ls.retain(|l| {
+                !matches!(l.size, 8.5 | 10. | 21. | 24. | 14.)
+                    || (l.size == 8.5
+                        && s.table_regions.get(&p).is_some_and(|regions| {
+                            regions.iter().any(|r| {
+                                let [left, top, right, bottom] = r.bounds;
+                                (left..=right).contains(&l.x) && (top..=bottom).contains(&l.y)
+                            })
+                        }))
+            });
             if !ls.iter().any(|l| l.size == 9.5) {
                 continue;
             }
@@ -324,11 +440,17 @@ pub(super) fn parse(pdf: &Pdf, s: &Settings, w: &mut Vec<String>) -> Result<Vec<
                     let name = plain(&l.text);
                     let name = name.split([':', '(']).next().unwrap().trim();
                     if !name.is_empty() {
-                        notes.push(Entry::new(name, "term", ch, p, ""))
+                        let label = name.trim_end_matches(['▶', '▷', '↩', '↻']).trim_end();
+                        let title = label.strip_suffix(" 2").unwrap_or(label);
+                        notes.push(Entry::new(title, "term", ch, p, ""))
                     }
                 }
                 let n = notes.last_mut().unwrap();
-                join(&mut n.body, l);
+                if l.text.starts_with("***") && n.subentries.last().is_none_or(|t| t.contains(':'))
+                {
+                    n.subentries.push(String::new());
+                }
+                join(n.subentries.last_mut().unwrap_or(&mut n.body), l);
                 n.end = p;
             }
             continue;
@@ -350,7 +472,11 @@ pub(super) fn parse(pdf: &Pdf, s: &Settings, w: &mut Vec<String>) -> Result<Vec<
             i += 1;
             if l.size == 8.5 && l.text.contains(" | ") {
                 let start = i - 1;
-                while i < ls.len() && ls[i].size == 8.5 && ls[i].text.contains(" | ") {
+                while i < ls.len()
+                    && ls[i].size == 8.5
+                    && ls[i].text.contains(" | ")
+                    && !ls[i].text.starts_with("Plot Die | ")
+                {
                     i += 1
                 }
                 table(&ls[start..i], &mut notes, ch, p, w);
@@ -405,8 +531,28 @@ pub(super) fn parse(pdf: &Pdf, s: &Settings, w: &mut Vec<String>) -> Result<Vec<
                 n.body += &format!("\n\n{}\n\n", l.text);
                 continue;
             }
+            if l.size == 12.
+                && (l.text == "Skill Examples"
+                    || l.text.starts_with("Weapons: ")
+                    || (l.text == "Armor" && ch == 7))
+            {
+                let title = if l.text == "Armor" {
+                    "Armor Reference"
+                } else {
+                    &l.text
+                };
+                notes.push(Entry::new(title, "section", ch, p, &path));
+                continue;
+            }
             if l.size == 11. || l.size == 12. {
+                if l.text == n.title && ls.get(i).is_some_and(|next| next.size == 8.5) {
+                    n.body += "\n\n";
+                    continue;
+                }
                 n.body += &format!("\n\n### {}\n\n", l.text);
+                if p == s.plot_die_page && l.text == "Plot Die" {
+                    n.body += "| d6 | Result |\n| --- | --- |\n| 1 | [Complication] +2 |\n| 2 | [Complication] +4 |\n| 3–4 | Blank |\n| 5–6 | [Opportunity] |\n\n";
+                }
                 continue;
             }
             let raw = plain(&l.text);
@@ -433,7 +579,7 @@ pub(super) fn parse(pdf: &Pdf, s: &Settings, w: &mut Vec<String>) -> Result<Vec<
                 n.body += &format!("\n\n**Activation:** {}\n\n", n.activation);
                 continue;
             }
-            if raw.starts_with("Prerequisite") {
+            if raw.starts_with("Prerequisite") && n.requirement.is_empty() {
                 let mut text = String::new();
                 for r in ls[i - 1..]
                     .iter()
@@ -467,8 +613,7 @@ fn action_costs_are_independent_of_chapter() {
 
 #[test]
 fn local_handbook_boundaries() -> Result<()> {
-    let file =
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../sourcebooks/Stormlight Handbook.pdf");
+    let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("copyrighted/Stormlight Handbook.pdf");
     if std::env::var_os("COSMERE_TEST_BOOKS").is_none() || !file.is_file() {
         return Ok(());
     }
@@ -499,23 +644,45 @@ fn local_handbook_boundaries() -> Result<()> {
     assert_eq!(entries("step").count(), 8);
     assert_eq!(entries("action").count(), 20);
     assert_eq!(entries("term").count(), 383);
+    assert_eq!(
+        entries("term").map(|n| n.subentries.len()).sum::<usize>(),
+        115
+    );
+    assert!(
+        entries("talent")
+            .any(|n| n.title == "Vision Void" && n.requirement.contains("Search the Past"))
+    );
+    assert!(prose.contains("| Material | DC |"));
+    assert!(prose.contains("{{panel:332}}\n\n### Investigative Web"));
+    let web = notes
+        .iter()
+        .find(|n| n.body.contains("{{panel:332}}"))
+        .unwrap();
+    assert_eq!(
+        web.body
+            .split("{{panel:332}}")
+            .nth(1)
+            .unwrap()
+            .lines()
+            .filter(|l| l.starts_with("- **"))
+            .count(),
+        13
+    );
+    assert!(prose.contains("| Solids like metal, stone, and crystal | DC 20 |"));
     assert_eq!(entries("item").count(), 87);
     assert_eq!(entries("item").filter(|n| n.basic).count(), 41);
     let glossary = glossary::Glossary::new(&notes);
     let rendered: Vec<_> = entries("term")
         .map(|term| glossary.render(term, &|_| "NOTE".into(), &notes, "test.pdf", &s))
         .collect();
-    assert_eq!(
-        rendered.iter().filter(|text| text.contains("NOTE")).count(),
-        149
+    let entry = |name: &str| &rendered[entries("term").position(|n| n.title == name).unwrap()];
+    assert!(entry("title").starts_with("NOTE"));
+    assert!(
+        entry("attack").contains("**attack, area** — p. [[sourcebooks/test.pdf#page=311|307]]")
     );
-    assert_eq!(
-        rendered
-            .iter()
-            .filter(|text| text.contains("Index p."))
-            .count(),
-        1
-    );
+    assert!(entry("Invested").contains("#page=128"));
+    assert!(entry("round").contains("Index p."));
+    assert!(rendered.iter().all(|text| !text.is_empty()));
     for name in ["Ear trumpet", "Candle", "Flint and steel"] {
         assert!(entries("item").any(|n| n.title == name && n.description_page.is_some()));
     }

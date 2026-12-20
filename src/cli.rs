@@ -5,7 +5,7 @@ use cosmere_rpg_extractor::{
     modules::validate::validate,
     modules::{config::*, layout::*, *},
     shared::pdf::lines,
-    statblocks::{Format, range, stats},
+    statblocks::{Format, range, stats_for_source},
 };
 use hayro_syntax::{Pdf, object::Dict};
 use std::{collections::BTreeSet, fs, path::PathBuf, sync::Arc};
@@ -13,6 +13,7 @@ use std::{collections::BTreeSet, fs, path::PathBuf, sync::Arc};
 #[derive(Parser)]
 #[command(
     version,
+    after_help = "Official Cosmere RPG corrections: https://www.cosmererpg.com/errata",
     about = "Extract Cosmere RPG handbooks, adventures and adversaries locally"
 )]
 struct Cli {
@@ -67,7 +68,7 @@ struct Input {
 struct Stats {
     #[command(flatten)]
     input: Input,
-    #[arg(long, short, default_value = "statblocks")]
+    #[arg(long, short, default_value = "output/statblocks")]
     out_dir: PathBuf,
     #[arg(long, short, value_enum, default_value = "obsidian-inline")]
     format: Format,
@@ -76,7 +77,7 @@ struct Stats {
 struct Handbook {
     #[command(flatten)]
     input: Input,
-    #[arg(long, short, default_value = "Handbooks")]
+    #[arg(long, short, default_value = "output/Handbooks")]
     out_dir: PathBuf,
     #[arg(long)]
     config: Option<PathBuf>,
@@ -134,13 +135,21 @@ fn repo() -> Option<PathBuf> {
                 && d.join("src/cli.rs").is_file()
                 && d.join("src/lib.rs").is_file()
             {
-                return Some(d.join("reports"));
+                return Some(PathBuf::from("output/reports"));
             }
         }
     }
     None
 }
 fn book(m: Handbook, index: &mut Lookup, registry: bool) -> Result<()> {
+    fs::create_dir_all(&m.out_dir)?;
+    if m.out_dir == PathBuf::from("output/Handbooks") {
+        fs::create_dir_all("output/sourcebooks")?;
+        fs::copy(
+            &m.input.pdf,
+            PathBuf::from("output/sourcebooks").join(m.input.pdf.file_name().unwrap()),
+        )?;
+    }
     let (pdf, _) = load(&m.input)?;
     let s = settings(&m.profile, m.config.as_deref())?;
     let pages = m
@@ -177,8 +186,9 @@ fn book(m: Handbook, index: &mut Lookup, registry: bool) -> Result<()> {
         fs::write(
             dir.join(format!("{}.md", safe(&s.title))),
             format!(
-                "# {} extraction\n\n{count} notes\n\n## Review\n\n{}",
+                "# {} extraction\n\n{count} notes\n\n{}\n\n## Review\n\n{}",
                 s.title,
+                cosmere_rpg_extractor::errata::reference(),
                 warnings
                     .iter()
                     .chain(&index.review)
@@ -197,12 +207,12 @@ fn book(m: Handbook, index: &mut Lookup, registry: bool) -> Result<()> {
 }
 fn combined(strict: bool, registry: bool) -> Result<()> {
     let mut index = if registry {
-        Lookup::load("Handbooks".as_ref())?
+        Lookup::load("output/Handbooks".as_ref())?
     } else {
         Lookup::default()
     };
     let mut count = 0;
-    let mut files = fs::read_dir("sourcebooks")?
+    let mut files = fs::read_dir("copyrighted")?
         .map(|e| e.map(|x| x.path()))
         .collect::<std::io::Result<Vec<_>>>()?;
     files.sort();
@@ -217,7 +227,7 @@ fn combined(strict: bool, registry: bool) -> Result<()> {
                         pdf: file.clone(),
                         pages: None,
                     },
-                    out_dir: "Handbooks".into(),
+                    out_dir: "output/Handbooks".into(),
                     config: None,
                     profile: "stormlight-handbook".into(),
                     chapter: None,
@@ -276,7 +286,7 @@ fn run(m: Module, index: Option<&Lookup>, registry: bool) -> Result<()> {
         let root = s
             .references
             .remove("handbooks")
-            .unwrap_or_else(|| "Handbooks".into());
+            .unwrap_or_else(|| "output/Handbooks".into());
         scanned = if registry {
             Lookup::load(&root)?
         } else {
@@ -308,12 +318,64 @@ fn run(m: Module, index: Option<&Lookup>, registry: bool) -> Result<()> {
     let out = m
         .out_dir
         .or(s.output.modules.clone())
-        .unwrap_or_else(|| "modules".into());
+        .unwrap_or_else(|| "output/modules".into());
     let stats_dir = m
         .statblocks_dir
         .or(s.references.get("adversaries").cloned())
-        .unwrap_or_else(|| "statblocks".into());
+        .unwrap_or_else(|| out.join(safe(&s.title)).join("Adversaries"));
+    // Resolve links from the output vault, including adversaries from earlier books.
+    if s.obsidian.vault_root.is_none() {
+        let vault = out.parent().unwrap_or(&out);
+        fs::create_dir_all(vault)?;
+        s.obsidian.vault_root = Some(vault.to_path_buf());
+    }
     s.references.insert("adversaries".into(), stats_dir.clone());
+    // A collection can refer to creatures in Stonewalkers. Give that book its
+    // own copy so links remain within the collection's adversary directory.
+    if profile == "stormlight-scenarios" && !m.no_statblocks {
+        let guide = PathBuf::from("copyrighted/Stormlight World Guide.pdf");
+        if guide.is_file() {
+            let input = Input {
+                pdf: guide,
+                pages: None,
+            };
+            let (pdf, _) = load(&input)?;
+            stats_for_source(
+                &pdf,
+                "stormlight-worldguide",
+                &stats_dir,
+                Format::ObsidianInline,
+                "stormlight-worldguide",
+            )?;
+        }
+        let source = out.join("Stonewalkers").join("Adversaries");
+        if !source.is_dir() {
+            let book = PathBuf::from("copyrighted/Stonewalkers.pdf");
+            if book.is_file() {
+                let input = Input {
+                    pdf: book,
+                    pages: None,
+                };
+                let (pdf, _) = load(&input)?;
+                stats_for_source(
+                    &pdf,
+                    "stonewalkers",
+                    &source,
+                    Format::ObsidianInline,
+                    "stonewalkers",
+                )?;
+            }
+        }
+        if source.is_dir() {
+            fs::create_dir_all(&stats_dir)?;
+            for entry in fs::read_dir(source)? {
+                let entry = entry?;
+                if entry.file_type()?.is_file() {
+                    fs::copy(entry.path(), stats_dir.join(entry.file_name()))?;
+                }
+            }
+        }
+    }
     if !m.no_statblocks {
         let spec = match s.adversaries.as_slice() {
             [start, end] => Some(format!("{start}-{end}")),
@@ -330,7 +392,7 @@ fn run(m: Module, index: Option<&Lookup>, registry: bool) -> Result<()> {
             ),
         };
         if let Some(spec) = spec {
-            stats(&pdf, &spec, &stats_dir, Format::ObsidianInline)?;
+            stats_for_source(&pdf, &spec, &stats_dir, Format::ObsidianInline, profile)?;
         } else {
             ensure!(
                 !m.extract_statblocks,
@@ -364,7 +426,11 @@ fn run(m: Module, index: Option<&Lookup>, registry: bool) -> Result<()> {
     }
     starts.push(pages.len());
     let catalog = art::candidates(&pdf);
-    let mut report = format!("# {} extraction\n\n", s.title);
+    let mut report = format!(
+        "# {} extraction\n\n{}\n\n",
+        s.title,
+        cosmere_rpg_extractor::errata::reference()
+    );
     let mut written = 0;
     let mut module_dirs = BTreeSet::new();
     let adventures: Vec<_> = starts
@@ -400,6 +466,7 @@ fn run(m: Module, index: Option<&Lookup>, registry: bool) -> Result<()> {
                 notes[0].related_modules = vec![s.title.clone()]
             }
         }
+        cosmere_rpg_extractor::errata::adventure(&s.title, &mut notes);
         let sel: Vec<_> = notes
             .iter()
             .map(|n| {
@@ -468,15 +535,29 @@ fn run(m: Module, index: Option<&Lookup>, registry: bool) -> Result<()> {
 }
 fn main() -> Result<()> {
     let cli = Cli::parse();
+    if matches!(
+        &cli.command,
+        Command::Handbook(_)
+            | Command::Extract { .. }
+            | Command::Module(_)
+            | Command::Statblocks(_)
+    ) {
+        use cosmere_rpg_extractor::errata_site::{self, URL, VERSION};
+        eprintln!("Official errata {VERSION} · {URL}");
+        if let Err(reason) = errata_site::check() {
+            eprintln!("warning: {reason}. Continuing with bundled errata {VERSION}.");
+        }
+    }
     let registry = cli.registry;
     match cli.command {
         Command::Statblocks(a) => {
             let (pdf, id) = load(&a.input)?;
-            stats(
+            stats_for_source(
                 &pdf,
                 a.input.pages.as_deref().unwrap_or(&id),
                 &a.out_dir,
                 a.format,
+                &id,
             )
         }
         Command::Module(m) => run(m, None, registry),

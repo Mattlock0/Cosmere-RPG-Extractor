@@ -4,6 +4,7 @@ mod glossary;
 mod grouping;
 mod lookup;
 mod parse;
+mod reading;
 use crate::modules::{
     art,
     config::Settings,
@@ -22,6 +23,7 @@ use std::{
 
 #[derive(Default)]
 struct Entry {
+    subentries: Vec<String>,
     basic: bool,
     description_pages: BTreeMap<String, u32>,
     description_page: Option<u32>,
@@ -156,6 +158,11 @@ pub fn extract(
     );
     lookup.configure(s);
     let mut notes = parse::parse(pdf, s, w)?;
+    if s.title == "Stormlight Handbook" {
+        for n in &mut notes {
+            crate::errata::handbook(&n.title, &mut n.body, &mut n.requirement, &mut n.activation);
+        }
+    }
     if let Some(i) = notes
         .iter()
         .position(|n| n.kind == "talent" && n.path.is_empty())
@@ -166,6 +173,7 @@ pub fn extract(
             Entry::new("Ancestry Talents", "ancestry", first.ch, first.start, ""),
         );
     }
+    reading::organize(&mut notes);
     let mut variants = BTreeMap::<String, Vec<usize>>::new();
     for (i, n) in notes.iter().enumerate().filter(|(_, n)| n.kind == "item") {
         variants.entry(n.short_title().into()).or_default().push(i);
@@ -309,6 +317,7 @@ pub fn extract(
             )
         }
     };
+    let mut footer = vec![String::new(); notes.len()];
     let mut extra = vec![String::new(); notes.len()];
     for (&num, dependencies) in &s.creation_steps {
         let Some(&i) = steps.get(&num) else {
@@ -322,7 +331,7 @@ pub fn extract(
             {
                 break;
             }
-            extra[i] += &format!("\n- [ ] {}", link(j));
+            extra[i] += &format!("\n- {}", link(j));
         }
         extra[i] += "\n";
         for dep in dependencies {
@@ -330,8 +339,13 @@ pub fn extract(
                 extra[i] += &format!("\nRequires choices from {}\n", link(j));
             }
         }
+        if let Some(page) = s.worked_sheets.get(&num) {
+            footer[i] += &format!(
+                "\n> [!example]- Worked character sheet\n> ![[sourcebooks/{pdf_name}#page={page}]]\n"
+            );
+        }
         if let Some(&j) = steps.get(&(num + 1)) {
-            extra[i] += &format!("\nNext: {}\n", link(j));
+            footer[i] += &format!("\nNext: {}\n", link(j));
         }
     }
     for (name, group) in &groups {
@@ -364,7 +378,8 @@ pub fn extract(
                     && (notes[j].path == notes[i].path || notes[j].path == *name)
                 {
                     written.insert((key(label), key(title.split(" (").next().unwrap())));
-                    chart += &format!("  t{j} --> t{i}\n");
+                    let label = if req.contains(" or ") { "|OR|" } else { "" };
+                    chart += &format!("  t{j} -->{label} t{i}\n");
                     if notes[i].path == *name {
                         extra[i] += &format!("\nPreceded by {}\n", link(j));
                         extra[j] += &format!("\nLeads to {}\n", link(i));
@@ -416,7 +431,7 @@ pub fn extract(
         }
     }
     let (rules, conflicts) = lookup.candidates(&s.setting);
-    let mut index = String::new();
+    let mut index = format!("{}\n\n", crate::errata::reference());
     for &i in chapters.values() {
         index += &format!("- {}\n", link(i));
     }
@@ -541,7 +556,7 @@ pub fn extract(
                 }
                 *chapter += &format!("\n{embed}{}\n", link(i));
             }
-            extra[i] += &format!("\nChapter: {}\n", link(j));
+            footer[i] += &format!("\nChapter: {}\n", link(j));
         }
         let Some(text) = output.get_mut(&owners[i]) else {
             continue;
@@ -567,6 +582,15 @@ pub fn extract(
             let found = c.get(0).unwrap();
             let tail = &prose[found.end()..];
             let before = &prose[..found.start()];
+            if before.ends_with("\n- ") && tail.starts_with(" — ") {
+                return c[0].into();
+            }
+            if tail
+                .trim_start_matches([' ', '*'])
+                .starts_with("World Guide")
+            {
+                return c[0].into();
+            }
             let mut target = rules.get(&name);
             // A word in a longer label is not a standalone reference.
             if &c[1] == "**" && (tail.starts_with(" **") || before.ends_with("** ")) {
@@ -617,9 +641,32 @@ pub fn extract(
             };
             *text += &format!("\n**{field}:** {}\n", value.trim_end_matches(')').trim());
         }
-        *text += &format!("\n{}\n\n{}", body.trim(), extra[i]);
+        *text += &format!("\n{}\n\n{}", reading::lists(body.trim()), extra[i]);
+        let related = match n.kind {
+            "skill" => Some("Skill Examples"),
+            "item" if n.title == "Warhammer" => Some("Warhammers"),
+            "item" if n.body.contains("| Damage |") => Some("Weapon Traits"),
+            "item" if n.body.contains("| Deflect Value |") => Some("Armor Traits"),
+            "item" if n.body.contains("| Charges |") => Some("Fabrials"),
+            _ => None,
+        };
+        if let Some(title) = related
+            && let Some(k) = notes
+                .iter()
+                .position(|a| a.ch == n.ch && a.title == title && a.kind == "section")
+        {
+            *text += &format!("\nSee {}\n", link(k));
+        }
     }
     for (i, text) in output {
+        let mut text = reading::format_body(&text);
+        for p in s.source_panels.keys() {
+            text = text.replace(
+                &format!("{{{{panel:{p}}}}}"),
+                &format!("![[sourcebooks/{pdf_name}#page={p}]]"),
+            );
+        }
+        text += &footer[i];
         write(out, &paths[i], &text)?;
     }
     if full {

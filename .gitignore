@@ -36,3 +36,6 @@ rustc-ice-*.txt
 /docs/agents/domain.md
 /docs/agents/issue-tracker.md
 /docs/agents/triage-labels.md
+
+# Generated vault and source-derived notes
+/output/
