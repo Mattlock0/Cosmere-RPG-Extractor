@@ -210,13 +210,13 @@ pub fn render(
         .collect();
     let mut targets = ext;
     let mut terms = Index::new();
-    if let Ok(books) = fs::read_dir("sourcebooks") {
+    if let Ok(books) = fs::read_dir("copyrighted") {
         for entry in books.flatten() {
             let file = entry.path();
             if file.extension().is_some_and(|ext| ext == "pdf") {
                 terms.insert(
                     key(&file.file_stem().unwrap().to_string_lossy()),
-                    format!("sourcebooks/{}", entry.file_name().to_string_lossy()),
+                    format!("copyrighted/{}", entry.file_name().to_string_lossy()),
                 );
             }
         }

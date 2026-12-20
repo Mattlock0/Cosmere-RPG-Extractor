@@ -312,7 +312,7 @@ pub fn extract(
             format!("[[{}|{}]]", destinations[i], display_title(&notes[i]))
         } else {
             format!(
-                "[[sourcebooks/{pdf_name}#page={}|{}]]",
+                "[[copyrighted/{pdf_name}#page={}|{}]]",
                 notes[i].start, notes[i].title
             )
         }
@@ -341,7 +341,7 @@ pub fn extract(
         }
         if let Some(page) = s.worked_sheets.get(&num) {
             footer[i] += &format!(
-                "\n> [!example]- Worked character sheet\n> ![[sourcebooks/{pdf_name}#page={page}]]\n"
+                "\n> [!example]- Worked character sheet\n> ![[copyrighted/{pdf_name}#page={page}]]\n"
             );
         }
         if let Some(&j) = steps.get(&(num + 1)) {
@@ -424,7 +424,7 @@ pub fn extract(
         }
         extra[tree] += &format!("{chart}~~~\n");
         for p in t.start..=t.end {
-            extra[tree] += &format!("\n![[sourcebooks/{pdf_name}#page={p}]]\n");
+            extra[tree] += &format!("\n![[copyrighted/{pdf_name}#page={p}]]\n");
         }
         if let Some(j) = path {
             extra[j] += &format!("\n{}\n\n{list}", link(tree));
@@ -440,7 +440,7 @@ pub fn extract(
         index += &format!("- [ ] {}\n", link(i));
     }
     for &p in &s.sheets {
-        index += &format!("\n![[sourcebooks/{pdf_name}#page={p}]]\n");
+        index += &format!("\n![[copyrighted/{pdf_name}#page={p}]]\n");
     }
     if !s.images.is_empty() || !s.illustrations.is_empty() {
         let catalog = art::candidates(pdf);
@@ -663,7 +663,7 @@ pub fn extract(
         for p in s.source_panels.keys() {
             text = text.replace(
                 &format!("{{{{panel:{p}}}}}"),
-                &format!("![[sourcebooks/{pdf_name}#page={p}]]"),
+                &format!("![[copyrighted/{pdf_name}#page={p}]]"),
             );
         }
         text += &footer[i];

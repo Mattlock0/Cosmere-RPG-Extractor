@@ -20,17 +20,13 @@ rustc-ice-*.txt
 *pycache*
 
 # Don't push up any extracted/source content
-/statblocks
-/modules
-/Handbooks
 .cosmere-registry/
 /Handbook Preview/
 /reports
 /cosmere.local.yaml
 .scratch/
-/sourcebooks
-/copyrighted
-/dist
+/copyrighted/*
+!/copyrighted/.gitkeep
 
 # Local agent configuration
 /docs/agents/domain.md

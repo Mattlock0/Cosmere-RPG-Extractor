@@ -141,14 +141,35 @@ fn repo() -> Option<PathBuf> {
     }
     None
 }
+// Copy only from the user's copyrighted input directory, keeping PDF links
+// resolvable when the generated output directory is opened as an Obsidian vault.
+fn copy_sourcebooks(vault: &std::path::Path) -> Result<()> {
+    let source = std::path::Path::new("copyrighted");
+    if !source.is_dir() {
+        return Ok(());
+    }
+    let target = vault.join("copyrighted");
+    fs::create_dir_all(&target)?;
+    for entry in fs::read_dir(source)? {
+        let entry = entry?;
+        if entry.file_type()?.is_file()
+            && entry
+                .path()
+                .extension()
+                .is_some_and(|e| e.eq_ignore_ascii_case("pdf"))
+        {
+            let dest = target.join(entry.file_name());
+            if entry.path().canonicalize().ok() != dest.canonicalize().ok() {
+                fs::copy(entry.path(), dest)?;
+            }
+        }
+    }
+    Ok(())
+}
 fn book(m: Handbook, index: &mut Lookup, registry: bool) -> Result<()> {
     fs::create_dir_all(&m.out_dir)?;
     if m.out_dir == PathBuf::from("output/Handbooks") {
-        fs::create_dir_all("output/sourcebooks")?;
-        fs::copy(
-            &m.input.pdf,
-            PathBuf::from("output/sourcebooks").join(m.input.pdf.file_name().unwrap()),
-        )?;
+        copy_sourcebooks(PathBuf::from("output").as_path())?;
     }
     let (pdf, _) = load(&m.input)?;
     let s = settings(&m.profile, m.config.as_deref())?;
@@ -328,6 +349,9 @@ fn run(m: Module, index: Option<&Lookup>, registry: bool) -> Result<()> {
         let vault = out.parent().unwrap_or(&out);
         fs::create_dir_all(vault)?;
         s.obsidian.vault_root = Some(vault.to_path_buf());
+    }
+    if let Some(vault) = &s.obsidian.vault_root {
+        copy_sourcebooks(vault)?;
     }
     s.references.insert("adversaries".into(), stats_dir.clone());
     // A collection can refer to creatures in Stonewalkers. Give that book its

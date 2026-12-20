@@ -678,7 +678,7 @@ fn local_handbook_boundaries() -> Result<()> {
     let entry = |name: &str| &rendered[entries("term").position(|n| n.title == name).unwrap()];
     assert!(entry("title").starts_with("NOTE"));
     assert!(
-        entry("attack").contains("**attack, area** — p. [[sourcebooks/test.pdf#page=311|307]]")
+        entry("attack").contains("**attack, area** — p. [[copyrighted/test.pdf#page=311|307]]")
     );
     assert!(entry("Invested").contains("#page=128"));
     assert!(entry("round").contains("Index p."));

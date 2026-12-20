@@ -44,8 +44,8 @@ fn fixture() -> PathBuf {
 #[test]
 fn synthetic_pipeline() {
     let dir = fixture();
-    fs::create_dir_all(dir.join("sourcebooks")).unwrap();
-    fs::copy(dir.join("Demo.pdf"), dir.join("sourcebooks/Demo.pdf")).unwrap();
+    fs::create_dir_all(dir.join("copyrighted")).unwrap();
+    fs::copy(dir.join("Demo.pdf"), dir.join("copyrighted/Demo.pdf")).unwrap();
     fs::write(
         dir.join("manual.yaml"),
         "title: Test Manual\nsetting: North\nstart: 1\nend: 1\nchapters: {1: Navigation}\n",
@@ -55,7 +55,7 @@ fn synthetic_pipeline() {
         &[
             "handbook",
             "--pdf",
-            "sourcebooks/Demo.pdf",
+            "copyrighted/Demo.pdf",
             "--profile",
             "manual.yaml",
             "--chapter",
@@ -69,7 +69,7 @@ fn synthetic_pipeline() {
         fs::read_to_string(dir.join("output/Handbooks/Test Manual/Chapters/Navigation.md"))
             .unwrap();
     assert!(!chapter.contains("\ntitle:") && !chapter.contains("\n# Navigation"));
-    assert!(!chapter.contains("[[sourcebooks/Demo.pdf#page="));
+    assert!(!chapter.contains("[[copyrighted/Demo.pdf#page="));
     assert!(!chapter.contains("\nid:") && !chapter.contains("rule-id:"));
     assert!(!dir.join("output/Handbooks/.cosmere-registry").exists());
     let rules = cosmere_rpg_extractor::handbook::Lookup::scan(&dir.join("output/Handbooks"))
@@ -96,7 +96,7 @@ fn synthetic_pipeline() {
                 "handbook",
                 "--registry",
                 "--pdf",
-                "sourcebooks/Demo.pdf",
+                "copyrighted/Demo.pdf",
                 "--profile",
                 "manual.yaml",
                 "--strict",
@@ -209,7 +209,7 @@ fn local_books() {
         return;
     }
     for book in ["Stonewalkers", "Stormlight Scenarios"] {
-        let pdf = format!("sourcebooks/{book}.pdf");
+        let pdf = format!("copyrighted/{book}.pdf");
         if !root.join(&pdf).is_file() {
             continue;
         }
@@ -237,10 +237,10 @@ fn local_books() {
                 intro("00 - Introduction.md")
                     .contains("*[[Stonewalkers/Stonewalkers|Stonewalkers]]*")
             );
-            if root.join("sourcebooks/Stormlight Handbook.pdf").exists() {
+            if root.join("copyrighted/Stormlight Handbook.pdf").exists() {
                 assert!(
                     intro("01 - About This Book.md")
-                        .contains("*[[sourcebooks/Stormlight Handbook.pdf|Stormlight Handbook]]*")
+                        .contains("*[[copyrighted/Stormlight Handbook.pdf|Stormlight Handbook]]*")
                 );
             }
             let welcome = intro("02 - Welcome to Roshar.md");

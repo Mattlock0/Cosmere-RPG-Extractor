@@ -24,7 +24,7 @@ The bundled v1.03 corrections cover the Stormlight Handbook, Stonewalkers, Storm
 
 ## Handbook notes
 
-Run `extract --all` from a folder containing `copyrighted/` to process the supported Handbook before Stonewalkers and Stormlight Scenarios. The standalone `handbook` command accepts `--chapter`, `--pages`, `--profile`, `--config`, `--strict` and `--out-dir`. Start with a full run into a clean destination. Back up an older extraction before switching layouts because regeneration leaves obsolete files in place.
+Place PDFs in `copyrighted/` and run `extract --all` from the project folder to process the supported Handbook before Stonewalkers and Stormlight Scenarios. The standalone `handbook` command accepts `--chapter`, `--pages`, `--profile`, `--config`, `--strict` and `--out-dir`. Start with a full run into a clean destination. Back up an older extraction before switching layouts because regeneration leaves obsolete files in place.
 
 Open `output/Handbooks/Stormlight Handbook/Stormlight Handbook.md`. Each Path or Surge note contains its talent tree and individual talent headings. Ancestry talents share a separate note. Generic sections stay inside their chapter, step or path by default. Referenced sections get their own note unless the profile sets their heading to `inline`. Use `standalone` to keep an unreferenced section separate.
 
@@ -32,7 +32,7 @@ Open `output/Handbooks/Stormlight Handbook/Stormlight Handbook.md`. Each Path or
 
 `Rules/Items/Equipment.md` keeps ordinary purchases in a single table. Rows with descriptions link to individual Item notes. Weapons, armor and fabrials also have linked notes. Variants share an item file with one heading per table row. Actions and skills use plain filenames with the activation or attribute in the body.
 
-The extractor reads each rectangle in `table_regions` independently. Coordinates are PDF points from the top left. Set column cuts just before each column after the first. Use `source_panels` for connected graphics whose relationships require the original page. Optional `card_columns` preserve the searchable text of boxed clues alongside the diagram. Keep the source PDF in the vault under `sourcebooks/` for diagrams and worked sheets.
+The extractor reads each rectangle in `table_regions` independently. Coordinates are PDF points from the top left. Set column cuts just before each column after the first. Use `source_panels` for connected graphics whose relationships require the original page. Optional `card_columns` preserve the searchable text of boxed clues alongside the diagram. Keep the source PDF in the vault under `copyrighted/` for diagrams and worked sheets.
 
 To include the local Handbook in the release tests, set `$env:COSMERE_TEST_BOOKS='1'` and run `cargo test --release --locked` from the repository root with the PDF in `copyrighted/`. After extracting, check the generated tables and diagrams against their source pages. Strict validation detects broken destinations and empty tables but cannot verify the meaning of every link.
 
@@ -52,7 +52,7 @@ The default statblock format is `obsidian-inline`. Other formats are `obsidian-f
 
 Run from the directory containing `copyrighted/` and include that folder in the vault for PDF references. Italic book titles link to available books or module notes. Bold adversaries and bold italic items use matching statblocks, with Handbook page references for configured equipment without a note. Stonewalkers uses book-specific table columns and Mermaid diagrams for the chapter overview and the battle. Event cards become checklists.
 
-Start with `output/modules/Stonewalkers/Stonewalkers.md`. For a collection, the book folder contains its introduction and a subfolder per adventure. For example, `modules/Stormlight Scenarios/Stormlight Scenarios.md` links to seven adventures. Open `output/` as the vault root. Module adversaries are stored in each book’s `Adversaries/` folder. The standalone `statblocks` command writes to `output/statblocks/`. Configure a vault root to generate longer vault-relative links.
+Start with `output/modules/Stonewalkers/Stonewalkers.md`. For a collection, the book folder contains its introduction and a subfolder per adventure. For example, `modules/Stormlight Scenarios/Stormlight Scenarios.md` links to seven adventures. Open `output/` as the vault root. The extractor copies PDFs from `copyrighted/` into `output/copyrighted/` so PDF embeds work in that vault. Module adversaries are stored in each book’s `Adversaries/` folder. The standalone `statblocks` command writes to `output/statblocks/`. Configure a vault root to generate longer vault-relative links.
 
 Generated paths are overwritten on every run. Store GM notes separately. Obsolete files remain on disk. Module extraction regenerates adversary statblocks by default for books with a known or configured adversary range. Use `--statblocks-dir` to choose a destination or `--no-statblocks` to reuse existing notes. The previous `--extract-statblocks` flag remains supported.
 
@@ -115,5 +115,5 @@ $env:COSMERE_TEST_BOOKS = '1'
 cargo test --release --locked --test extraction
 ```
 
-Synthetic tests need no sourcebooks. The second command enables local adventure checks when the PDFs exist under `sourcebooks/`. The original opt-in statblock snapshot harness remains in `src/test_copyrighted.rs`. Keep PDFs, extracted content, local snapshots and personal vault settings out of version control.
+Synthetic tests need no sourcebooks. The second command enables local adventure checks when the PDFs exist under `copyrighted/`. The original opt-in statblock snapshot harness remains in `src/test_copyrighted.rs`. Keep PDFs, extracted content, local snapshots and personal vault settings out of version control.
 
