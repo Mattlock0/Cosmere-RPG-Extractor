@@ -263,7 +263,7 @@ fn combined_adversaries_prefer_world_guide() {
     );
     let result = run(&["extract", "--all"], &dir);
     assert!(result.status.success(), "{result:?}");
-    let shared = dir.join("output/Common/Adversaries");
+    let shared = dir.join("output/Stormlight/Adversaries");
     let scout = fs::read_to_string(shared.join("Scout.md")).unwrap();
     assert!(scout.contains("focus: 5"), "{scout}");
     assert!(shared.join("Guard.md").is_file());
