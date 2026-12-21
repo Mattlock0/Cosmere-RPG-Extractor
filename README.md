@@ -4,7 +4,7 @@ A native Rust CLI and library for extracting Cosmere RPG handbooks, adversaries 
 
 ## Build and extract
 
-Run `cargo run extract --all` for a full extraction. This project's default `dev` profile uses the release optimization level (`opt-level = 3`) while retaining debug symbols and runtime checks. Cargo still places the executable in `target/debug`. The first optimized build takes longer. Plain `cargo test` uses unoptimized builds.
+Run `cargo run extract --all` for a full extraction. The [source configuration](sources.yaml) explicitly lists which PDFs each extractor uses, their profiles, statblock page ranges, per-source `out_dir` destinations, and shared `vault_root`. Edit that file or pass `--sources path/to/sources.yaml` to use a different assignment. Configured PDFs that are absent locally are skipped by the combined command. Later statblock entries take precedence when filenames overlap. This project's default `dev` profile uses the release optimization level (`opt-level = 3`) while retaining debug symbols and runtime checks. Cargo still places the executable in `target/debug`. The first optimized build takes longer. Plain `cargo test` uses unoptimized builds.
 
 To build and invoke the release executable directly, use these commands.
 
@@ -17,7 +17,7 @@ $extractor = '.\target\release\cosmere-rpg-extractor.exe'
 & $extractor extract --all
 & $extractor module --pdf copyrighted/Stonewalkers.pdf
 & $extractor module --pdf 'copyrighted/Stormlight Scenarios.pdf'
-& $extractor validate --out-dir output/modules --vault-root output --strict
+& $extractor validate --out-dir output/Stormlight/Modules --vault-root output --strict
 ```
 
 Extraction shows live progress only in a terminal. The final summary counts distinct files written during the run, including copied PDFs, artwork and review reports, and gives total elapsed time. Registry metadata and unchanged PDFs skipped during copying are excluded. See [extraction performance](docs/performance.md) for benchmark results and fidelity checks. PDF decoding uses up to eight independent readers. Set `$env:RAYON_NUM_THREADS = '4'` to limit parallelism on machines with less memory.
@@ -32,7 +32,7 @@ The bundled v1.03 corrections cover the Stormlight Handbook, Stonewalkers, Storm
 
 Place PDFs in `copyrighted/` and run `extract --all` from the project folder to process the supported Handbook before Stonewalkers and Stormlight Scenarios. The standalone `handbook` command accepts `--chapter`, `--pages`, `--profile`, `--config`, `--strict` and `--out-dir`. Start with a full run into a clean destination. Back up an older extraction before switching layouts because regeneration leaves obsolete files in place.
 
-Open `output/Handbooks/Stormlight Handbook/Stormlight Handbook.md`. Each Path or Surge note contains its talent tree and individual talent headings. Ancestry talents share a separate note. Generic sections stay inside their chapter, step or path by default. Referenced sections get their own note unless the profile sets their heading to `inline`. Use `standalone` to keep an unreferenced section separate.
+Open `output/Stormlight/Handbooks/Stormlight Handbook/Stormlight Handbook.md`. Each Path or Surge note contains its talent tree and individual talent headings. Ancestry talents share a separate note. Generic sections stay inside their chapter, step or path by default. Referenced sections get their own note unless the profile sets their heading to `inline`. Use `standalone` to keep an unreferenced section separate.
 
 `Chapters/Glossary and Index.md` links directly to corresponding notes and headings, including titles with action costs or qualifying text. Other entries link to printed page references in the source PDF. An explicitly labeled index page is the fallback when the book gives no rule page.
 
@@ -44,21 +44,21 @@ To include the local Handbook in the release tests, set `$env:COSMERE_TEST_BOOKS
 
 The Handbook profile maps illustrations by PDF page and image object number to a filename and target rule. Check both against a rendered page when adding an edition. For event cards with drawn slots, specify the verified count in `event_slots`.
 
-Rule IDs stay in memory by default. A standalone Module run reads filenames, aliases and Markdown headings from output/Handbooks/ or the configured references.handbooks directory. Character creation dependencies are wikilinks. A page selection regenerates the complete file containing each selected heading.
+Rule IDs stay in memory by default. A standalone Module run reads filenames, aliases and Markdown headings from the configured Handbook output directories or the `references.handbooks` directory. Character creation dependencies are wikilinks. A page selection regenerates the complete file containing each selected heading.
 
-For a local multi-book session, pass --registry to handbook, extract --all or module. Full Handbook runs write one replaceable YAML file per source in output/Handbooks/.cosmere-registry/. It holds IDs, names, settings, types and destinations, with no rule bodies. Subsequent runs with the flag load the files and check destinations against the vault. Partial runs leave the cache unchanged. The directory is ignored by Git. Delete it after the session to discard all cached IDs. Keep extracted notes and reports local too.
+For a local multi-book session, pass --registry to handbook, extract --all or module. Full Handbook runs write one replaceable YAML file per source in output/Stormlight/Handbooks/.cosmere-registry/. It holds IDs, names, settings, types and destinations, with no rule bodies. Subsequent runs with the flag load the files and check destinations against the vault. Partial runs leave the cache unchanged. The directory is ignored by Git. Delete it after the session to discard all cached IDs. Keep extracted notes and reports local too.
 
 Repeated names are resolved at the point of use. Setting, preferred rule targets and nearby qualifiers distinguish overlapping names. Unresolved references stay plain and appear in the report. Tree diagrams use the written prerequisites. Reviewed differences between the printed diagram and the text appear in the local extraction report.
 
 Cargo downloads dependencies on the first build. Extraction itself runs offline. The old standalone executable has been retired. To migrate a statblock command, replace its executable with `cosmere-extractor statblocks` and keep the original flags.
 
-The default statblock format is `obsidian-inline`. Other formats are `obsidian-frontmatter`, `yaml` and `raw`. Use `--pages stonewalkers` (136–170), `--pages stormlight-worldguide` (191–269) or a physical PDF range such as `--pages 136-138,140`. The two presets are detected automatically. For rendered statistics import the [Cosmere RPG Adversary layout](resources/Cosmere-RPG-Adversary.json) into Fantasy Statblocks. Adventure notes use native Obsidian features.
+The default statblock format is `obsidian-inline`. Other formats are `obsidian-frontmatter`, `yaml` and `raw`. Use `--pages stonewalkers` (136–170), `--pages stormlight-worldguide` (191–269) or a physical PDF range such as `--pages 136-138,140`. The source configuration also defines the `advanced-adversaries` and `stormlight-handbook` presets. Standalone commands use the configured entry for an exact PDF filename; use `--pages` or `--profile` to override it. For rendered statistics import the [Cosmere RPG Adversary layout](resources/Cosmere-RPG-Adversary.json) into Fantasy Statblocks. Adventure notes use native Obsidian features.
 
 ## Output
 
 Run from the directory containing `copyrighted/` and include that folder in the vault for PDF references. Italic book titles link to available books or module notes. Bold adversaries and bold italic items use matching statblocks, with Handbook page references for configured equipment without a note. Stonewalkers uses book-specific table columns and Mermaid diagrams for the chapter overview and the battle. Event cards become checklists.
 
-Start with `output/modules/Stonewalkers/Stonewalkers.md`. For a collection, the book folder contains its introduction and a subfolder per adventure. For example, `modules/Stormlight Scenarios/Stormlight Scenarios.md` links to seven adventures. Open `output/` as the vault root. The extractor copies PDFs from `copyrighted/` into `output/copyrighted/` so PDF embeds work in that vault. Module adversaries are stored in each book’s `Adversaries/` folder. The standalone `statblocks` command writes to `output/statblocks/`. Configure a vault root to generate longer vault-relative links.
+Start with `output/Stormlight/Modules/Stonewalkers/Stonewalkers.md`. For a collection, the book folder contains its introduction and a subfolder per adventure. For example, `Stormlight/Modules/Stormlight Scenarios/Stormlight Scenarios.md` links to seven adventures. Open `output/` as the vault root. The Handbooks, Modules and Adversaries directories are all under `Stormlight/`. Set `out_dir` for each source and `vault_root` in `sources.yaml` to choose other destinations, including another setting namespace. The extractor copies PDFs from `copyrighted/` into `output/copyrighted/` so PDF embeds work in that vault. Module adversaries are stored in each book’s `Adversaries/` folder. The standalone `statblocks` command writes to `output/statblocks/`. Configure a vault root to generate longer vault-relative links.
 
 Generated paths are overwritten on every run. Store GM notes separately. Obsolete files remain on disk. Module extraction regenerates adversary statblocks by default for books with a known or configured adversary range. Use `--statblocks-dir` to choose a destination or `--no-statblocks` to reuse existing notes. The previous `--extract-statblocks` flag remains supported.
 

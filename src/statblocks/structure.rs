@@ -9,6 +9,9 @@ pub enum Role {
     Minion,
     Rival,
     Boss,
+    #[display("Special Companion")]
+    #[serde(rename = "Special Companion")]
+    SpecialCompanion,
 }
 
 #[derive(FromStr, Display, PartialEq, Eq, Hash, PartialOrd, Ord, Clone, Debug, Serialize)]
@@ -141,7 +144,7 @@ pub struct ActionSection {
 #[derive(PartialEq, Eq, Hash, Clone, Debug, Serialize)]
 pub struct Beast {
     pub name: String,
-    pub tier: u64,
+    pub tier: Option<u64>,
     pub role: Role,
     pub size: Option<String>,
     pub kind: String,
@@ -177,9 +180,10 @@ pub(crate) fn unwrap_pdf_lines(input: &str) -> String {
             }
             continue;
         }
-        if line.trim_start().starts_with('◆') && !text.ends_with('\n') {
+        if line.trim_start().starts_with('◆') && !text.is_empty() && !text.ends_with('\n') {
             text.push('\n');
         }
+        let mut joined_word = false;
         if let Some(stem) = text
             .strip_suffix('-')
             .and_then(|s| s.split_whitespace().next_back())
@@ -190,7 +194,15 @@ pub(crate) fn unwrap_pdf_lines(input: &str) -> String {
                 && line.starts_with(char::is_lowercase)
             {
                 text.pop();
+                joined_word = true;
             }
+        }
+        if !joined_word
+            && !text.is_empty()
+            && !text.ends_with(|c: char| c.is_whitespace() || "-([{".contains(c))
+            && !line.starts_with(|c: char| c.is_whitespace() || ",.;:!?)]}".contains(c))
+        {
+            text.push(' ');
         }
         text.push_str(line);
     }
@@ -204,6 +216,14 @@ fn unwraps_column_breaks_and_discretionary_hyphens() {
         "A practiced non-attack test for himself. Roll 2d10 vital."
     );
     assert_eq!(unwrap_pdf_lines("Options:\n\nFirst."), "Options:\nFirst.");
+    assert_eq!(
+        unwrap_pdf_lines("First. Move.\nSecond. Wait."),
+        "First. Move. Second. Wait."
+    );
+    assert_eq!(
+        unwrap_pdf_lines("◆ Walk through gaps\nsmaller than 1 inch."),
+        "◆ Walk through gaps smaller than 1 inch."
+    );
 }
 
 impl Beast {

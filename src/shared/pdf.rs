@@ -123,7 +123,11 @@ impl OutputDev for ExtendedPlainTextOutput<'_, '_> {
         if !self.pending_icons.is_empty() {
             write!(self.writer, "{}", mem::take(&mut self.pending_icons))?;
         }
-        write!(self.writer, "{}", char)?;
+        write!(
+            self.writer,
+            "{}",
+            super::symbols::font_glyph(&self.font, char)
+        )?;
         self.first_char = false;
         self.last_y = y;
         self.last_end = x + width * transformed_font_size;
@@ -248,13 +252,13 @@ pub fn ordered_pages<T: Send>(
     }
 }
 
-fn plain_output(writer: &mut String) -> ExtendedPlainTextOutput<'_, '_> {
+fn plain_output(writer: &mut String, fonts: Vec<String>) -> ExtendedPlainTextOutput<'_, '_> {
     ExtendedPlainTextOutput {
         plain: None,
         geometry: None,
         writer,
         lines: None,
-        fonts: Default::default(),
+        fonts: fonts.into_iter(),
         font: String::new(),
         last_end: 100000.,
         first_char: false,
@@ -266,7 +270,17 @@ fn plain_output(writer: &mut String) -> ExtendedPlainTextOutput<'_, '_> {
 
 pub fn page_text(pdf: &Pdf, page_num: u32) -> Result<String, OutputError> {
     let mut text = String::new();
-    pdf_extract::output_doc_page(pdf, &mut plain_output(&mut text), page_num)?;
+    pdf_extract::output_doc_page(pdf, &mut plain_output(&mut text, vec![]), page_num)?;
+    Ok(text)
+}
+
+pub fn statblock_text(pdf: &Pdf, page_num: u32) -> Result<String, OutputError> {
+    let mut text = String::new();
+    pdf_extract::output_doc_page(
+        pdf,
+        &mut plain_output(&mut text, page_fonts(pdf, page_num)),
+        page_num,
+    )?;
     Ok(text)
 }
 
@@ -425,8 +439,32 @@ pub fn lines_and_text(
     n: u32,
 ) -> Result<(Vec<crate::modules::Line>, String), OutputError> {
     let mut text = String::new();
-    let lines = decode_lines(pdf, n, None, Some(&mut plain_output(&mut text)))?;
+    let lines = decode_lines(pdf, n, None, Some(&mut plain_output(&mut text, vec![])))?;
     Ok((lines, text))
+}
+
+pub fn lines_and_statblock_text(
+    pdf: &Pdf,
+    n: u32,
+) -> Result<(Vec<crate::modules::Line>, String), OutputError> {
+    let mut text = String::new();
+    let lines = decode_lines(
+        pdf,
+        n,
+        None,
+        Some(&mut plain_output(&mut text, page_fonts(pdf, n))),
+    )?;
+    Ok((lines, text))
+}
+
+fn page_fonts(pdf: &Pdf, n: u32) -> Vec<String> {
+    let mut fonts = vec![];
+    if let Some(page) = pdf.pages().get(n.wrapping_sub(1) as usize)
+        && let Some(content) = page.page_stream()
+    {
+        collect_fonts(content, page.resources(), 0, &mut fonts);
+    }
+    fonts
 }
 
 fn decode_lines(
@@ -435,12 +473,7 @@ fn decode_lines(
     geometry: Option<&mut Geometry>,
     plain: Option<&mut dyn OutputDev>,
 ) -> Result<Vec<crate::modules::Line>, OutputError> {
-    let mut fonts = vec![];
-    if let Some(page) = pdf.pages().get(n.wrapping_sub(1) as usize)
-        && let Some(content) = page.page_stream()
-    {
-        collect_fonts(content, page.resources(), 0, &mut fonts);
-    }
+    let fonts = page_fonts(pdf, n);
     let mut ls = vec![];
     let mut s = String::new();
     let mut out = ExtendedPlainTextOutput {

@@ -89,6 +89,40 @@ pub fn recognize(path: &pdf_extract::Path, scaled: bool) -> Option<&'static str>
     }
     lookup(&format!("{path:?}"), scaled)
 }
+
+pub fn font_glyph<'a>(font: &str, glyph: &'a str) -> &'a str {
+    if font != "CosmereDingbats-Regular" {
+        return glyph;
+    }
+    match glyph {
+        "0" => "▷",
+        "1" => "▶",
+        "2" => "▶▶",
+        "3" => "▶▶▶",
+        "4" => "▶▶▶▶",
+        "5" => "▶▶▶▶▶",
+        "↻" => "↩",
+        "o" => "#OPPORTUNITY#",
+        "C" => "#COMPLICATION#",
+        _ => glyph,
+    }
+}
+
+#[test]
+fn dingbat_font_preserves_mechanics_and_ordinary_text() {
+    for (glyph, symbol) in [
+        ("0", "▷"),
+        ("1", "▶"),
+        ("2", "▶▶"),
+        ("3", "▶▶▶"),
+        ("↻", "↩"),
+        ("o", "#OPPORTUNITY#"),
+        ("C", "#COMPLICATION#"),
+    ] {
+        assert_eq!(font_glyph("CosmereDingbats-Regular", glyph), symbol);
+        assert_eq!(font_glyph("LaskiSans-Regular", glyph), glyph);
+    }
+}
 #[test]
 fn proportional_symbols() {
     assert_eq!(

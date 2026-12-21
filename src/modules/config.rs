@@ -92,18 +92,6 @@ fn merge(a: &mut Value, b: Value) {
         (a, b) => *a = b,
     }
 }
-pub fn detect(title: &str) -> &'static str {
-    let s = title.to_lowercase().replace([' ', '-'], "");
-    if s.contains("stonewalkers") {
-        "stonewalkers"
-    } else if s.contains("scenarios") {
-        "stormlight-scenarios"
-    } else if s.contains("worldguide") {
-        "stormlight-worldguide"
-    } else {
-        "cosmere"
-    }
-}
 pub fn settings(profile: &str, config: Option<&Path>) -> Result<Settings> {
     let mut value: Value = yaml_serde::from_str(include_str!("../../profiles/cosmere.yaml"))?;
     let extra = match profile {

@@ -48,9 +48,14 @@ pub struct Lookup {
 }
 
 impl Lookup {
-    pub(super) fn configure(&mut self, s: &crate::modules::config::Settings) {
+    pub fn configure(&mut self, s: &crate::modules::config::Settings) {
         self.preferences
             .insert(s.title.clone(), s.preferred_rules.clone());
+    }
+    pub fn extend(&mut self, other: Self) {
+        self.targets.extend(other.targets);
+        self.preferences.extend(other.preferences);
+        self.review.extend(other.review);
     }
     pub(super) fn add(&mut self, m: &Properties, path: &str) {
         if m.source.is_empty() {
@@ -82,8 +87,16 @@ impl Lookup {
     }
 
     pub fn load(root: &Path) -> Result<Self> {
+        Self::load_in(
+            root,
+            root.parent()
+                .filter(|p| !p.as_os_str().is_empty())
+                .unwrap_or(Path::new(".")),
+        )
+    }
+    pub fn load_in(root: &Path, vault: &Path) -> Result<Self> {
         let dir = root.join(".cosmere-registry");
-        let mut lookup = Self::scan(root)?;
+        let mut lookup = Self::scan_in(root, vault)?;
         if !dir.is_dir() {
             return Ok(lookup);
         }
@@ -169,6 +182,14 @@ impl Lookup {
         rules
     }
     pub fn scan(root: &Path) -> Result<Self> {
+        Self::scan_in(
+            root,
+            root.parent()
+                .filter(|p| !p.as_os_str().is_empty())
+                .unwrap_or(Path::new(".")),
+        )
+    }
+    pub fn scan_in(root: &Path, vault: &Path) -> Result<Self> {
         let mut lookup = Self::default();
         lookup.configure(&crate::modules::config::settings(
             "stormlight-handbook",
@@ -177,7 +198,8 @@ impl Lookup {
         if !root.is_dir() {
             return Ok(lookup);
         }
-        let mut dirs = vec![root.to_owned()];
+        let vault = vault.canonicalize()?;
+        let mut dirs = vec![root.canonicalize()?];
         while let Some(dir) = dirs.pop() {
             for entry in fs::read_dir(dir)? {
                 let entry = entry?;
@@ -195,9 +217,7 @@ impl Lookup {
                     .and_then(|s| s.split_once("\n---\n"))
                     && let Ok(mut props) = yaml_serde::from_str::<Properties>(yaml)
                 {
-                    let path = file
-                        .strip_prefix(root.parent().unwrap_or(root))?
-                        .with_extension("");
+                    let path = file.strip_prefix(&vault)?.with_extension("");
                     let path = path.to_string_lossy().replace('\\', "/");
                     if props.title.is_empty() {
                         props.title = file

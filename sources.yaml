@@ -1,0 +1,38 @@
+# Paths are relative to the working directory. Later statblock sources win
+# filename collisions, so the World Guide takes precedence.
+vault_root: output
+
+handbooks:
+  - pdf: copyrighted/Stormlight Handbook.pdf
+    profile: stormlight-handbook
+    out_dir: output/Stormlight/Handbooks
+
+modules:
+  - pdf: copyrighted/Stonewalkers.pdf
+    profile: stonewalkers
+    out_dir: output/Stormlight/Modules
+    statblocks_dir: output/Stormlight/Adversaries
+    statblocks: [stonewalkers]
+  - pdf: copyrighted/Stormlight Scenarios.pdf
+    profile: stormlight-scenarios
+    out_dir: output/Stormlight/Modules
+    statblocks_dir: output/Stormlight/Adversaries
+    statblocks: [advanced-adversaries, stonewalkers, stormlight-handbook, stormlight-worldguide]
+
+statblocks:
+  - pdf: copyrighted/Advanced Adversaries.pdf
+    profile: advanced-adversaries
+    pages: 5-7,9,11,13,15
+    out_dir: output/Stormlight/Adversaries
+  - pdf: copyrighted/Stonewalkers.pdf
+    profile: stonewalkers
+    pages: 136-170
+    out_dir: output/Stormlight/Adversaries
+  - pdf: copyrighted/Stormlight Handbook.pdf
+    profile: stormlight-handbook
+    pages: 347,372-374,377
+    out_dir: output/Stormlight/Adversaries
+  - pdf: copyrighted/Stormlight World Guide.pdf
+    profile: stormlight-worldguide
+    pages: 191-269
+    out_dir: output/Stormlight/Adversaries

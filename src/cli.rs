@@ -1,18 +1,18 @@
 use anyhow::{Result, ensure};
 use clap::{Args, Parser, Subcommand};
 use cosmere_rpg_extractor::handbook::{self, Lookup, Selection};
-use cosmere_rpg_extractor::progress;
 use cosmere_rpg_extractor::{
     modules::validate::validate,
     modules::{config::*, layout::*, *},
     shared::pdf::{lines, ordered_pages},
     statblocks::{Format, module_stats, range, stats_for_source},
 };
+use cosmere_rpg_extractor::{progress, sources::Sources};
 use hayro_syntax::{Pdf, object::Dict};
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs,
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::Arc,
 };
 
@@ -26,6 +26,9 @@ struct Cli {
     /// Reuse local, disposable Handbook metadata across extraction runs.
     #[arg(long, global = true)]
     registry: bool,
+    /// Explicit PDF assignments and page ranges (defaults to sources.yaml).
+    #[arg(long, global = true)]
+    sources: Option<PathBuf>,
     #[command(subcommand)]
     command: Command,
 }
@@ -83,12 +86,12 @@ struct Stats {
 struct Handbook {
     #[command(flatten)]
     input: Input,
-    #[arg(long, short, default_value = "output/Handbooks")]
-    out_dir: PathBuf,
+    #[arg(long, short)]
+    out_dir: Option<PathBuf>,
     #[arg(long)]
     config: Option<PathBuf>,
-    #[arg(long, default_value = "stormlight-handbook")]
-    profile: String,
+    #[arg(long)]
+    profile: Option<String>,
     #[arg(long, conflicts_with = "pages")]
     chapter: Option<u32>,
     #[arg(long)]
@@ -119,17 +122,8 @@ struct Module {
     #[arg(long)]
     strict: bool,
 }
-fn load(input: &Input) -> Result<(Pdf, String)> {
-    let pdf =
-        Pdf::new(Arc::new(fs::read(&input.pdf)?)).map_err(|e| anyhow::anyhow!("PDF: {e:?}"))?;
-    let title = String::from_utf8_lossy(pdf.metadata().title.as_deref().unwrap_or_default())
-        .replace('\0', "");
-    let name = input.pdf.file_stem().unwrap_or_default().to_string_lossy();
-    let mut id = detect(&title);
-    if id == "cosmere" {
-        id = detect(&name)
-    }
-    Ok((pdf, id.into()))
+fn load(input: &Input) -> Result<Pdf> {
+    Pdf::new(Arc::new(fs::read(&input.pdf)?)).map_err(|e| anyhow::anyhow!("PDF: {e:?}"))
 }
 fn repo() -> Option<PathBuf> {
     for p in [std::env::current_dir().ok(), std::env::current_exe().ok()]
@@ -201,18 +195,88 @@ fn copy_sourcebooks(vault: &std::path::Path, copied: &mut BTreeSet<PathBuf>) -> 
     }
     Ok(())
 }
+fn output_vault(out: &Path, configured: &Path) -> Result<PathBuf> {
+    if configured.is_dir() && out.canonicalize()?.starts_with(configured.canonicalize()?) {
+        Ok(configured.to_path_buf())
+    } else {
+        Ok(out
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .unwrap_or(Path::new("."))
+            .to_path_buf())
+    }
+}
+
+fn configured_lookup(
+    sources: &Sources,
+    vault: &Path,
+    registry: bool,
+    include_legacy: bool,
+) -> Result<Lookup> {
+    let mut lookup = Lookup::default();
+    let mut roots: BTreeSet<_> = sources
+        .handbooks
+        .iter()
+        .map(|source| source.out_dir.clone())
+        .collect();
+    if include_legacy {
+        roots.insert(vault.join("Handbooks"));
+    }
+    let base = vault.canonicalize()?;
+    for root in roots {
+        if root.is_dir() && root.canonicalize()?.starts_with(&base) {
+            let entries = if registry {
+                Lookup::load_in(&root, vault)?
+            } else {
+                Lookup::scan_in(&root, vault)?
+            };
+            lookup.extend(entries);
+        }
+    }
+    for source in &sources.handbooks {
+        lookup.configure(&settings(&source.profile, None)?);
+    }
+    Ok(lookup)
+}
+
 fn book(
     m: Handbook,
-    index: &mut Lookup,
+    sources: &Sources,
+    index: Option<&mut Lookup>,
     registry: bool,
     copied: &mut BTreeSet<PathBuf>,
 ) -> Result<()> {
-    fs::create_dir_all(&m.out_dir)?;
-    if m.out_dir == PathBuf::from("output/Handbooks") {
-        copy_sourcebooks("output".as_ref(), copied)?;
-    }
-    let (pdf, _) = load(&m.input)?;
-    let s = settings(&m.profile, m.config.as_deref())?;
+    let source = sources.handbook(&m.input.pdf);
+    let out = m
+        .out_dir
+        .or_else(|| source.map(|source| source.out_dir.clone()))
+        .unwrap_or_else(|| "output/Handbooks".into());
+    let pdf = load(&m.input)?;
+    let profile = m
+        .profile
+        .as_deref()
+        .or_else(|| source.map(|source| source.profile.as_str()))
+        .unwrap_or("cosmere");
+    let mut s = settings(profile, m.config.as_deref())?;
+    fs::create_dir_all(&out)?;
+    let vault = s
+        .obsidian
+        .vault_root
+        .clone()
+        .map_or_else(|| output_vault(&out, &sources.vault_root), Ok)?;
+    s.obsidian.vault_root = Some(vault.clone());
+    copy_sourcebooks(&vault, copied)?;
+    let mut local;
+    let index = if let Some(index) = index {
+        index
+    } else {
+        local = if registry {
+            Lookup::load_in(&out, &vault)?
+        } else {
+            Lookup::default()
+        };
+        &mut local
+    };
     let pages = m
         .input
         .pages
@@ -228,7 +292,7 @@ fn book(
         &pdf,
         &m.input.pdf,
         &s,
-        &m.out_dir,
+        &out,
         Selection {
             pages,
             chapter: m.chapter,
@@ -237,7 +301,7 @@ fn book(
         &mut warnings,
     )?;
     if registry && m.input.pages.is_none() && m.chapter.is_none() {
-        index.save(&m.out_dir, &s.title)?;
+        index.save(&out, &s.title)?;
     }
     warnings.sort();
     warnings.dedup();
@@ -266,119 +330,108 @@ fn book(
     ensure!(!m.strict || warnings.is_empty(), "Strict validation failed");
     Ok(())
 }
-fn combined(strict: bool, registry: bool) -> Result<()> {
+fn combined(sources: &Sources, strict: bool, registry: bool) -> Result<()> {
+    fs::create_dir_all(&sources.vault_root)?;
     let mut index = if registry {
-        Lookup::load("output/Handbooks".as_ref())?
+        configured_lookup(sources, &sources.vault_root, true, false)?
     } else {
         Lookup::default()
     };
     let mut copied = BTreeSet::new();
     let mut count = 0;
-    let mut files = fs::read_dir("copyrighted")?
-        .map(|e| e.map(|x| x.path()))
-        .collect::<std::io::Result<Vec<_>>>()?;
-    files.sort();
-    for file in &files {
-        if file
-            .file_name()
-            .is_some_and(|x| x.eq_ignore_ascii_case("Stormlight Handbook.pdf"))
-        {
-            book(
-                Handbook {
-                    input: Input {
-                        pdf: file.clone(),
-                        pages: None,
-                    },
-                    out_dir: "output/Handbooks".into(),
-                    config: None,
-                    profile: "stormlight-handbook".into(),
-                    chapter: None,
-                    strict,
+    for source in &sources.handbooks {
+        if !source.pdf.is_file() {
+            continue;
+        }
+        book(
+            Handbook {
+                input: Input {
+                    pdf: source.pdf.clone(),
+                    pages: None,
                 },
-                &mut index,
-                registry,
-                &mut copied,
-            )?;
-            count += 1;
-        }
-    }
-    let stats_dir = PathBuf::from("output/Stormlight/Adversaries");
-    let mut sources = files
-        .into_iter()
-        .filter(|file| {
-            file.extension()
-                .is_some_and(|e| e.eq_ignore_ascii_case("pdf"))
-        })
-        .filter_map(|file| {
-            let profile = detect(&file.to_string_lossy());
-            matches!(
-                profile,
-                "stonewalkers" | "stormlight-scenarios" | "stormlight-worldguide"
-            )
-            .then_some((file, profile))
-        })
-        .collect::<Vec<_>>();
-    // Write World Guide statblocks last so their versions win filename collisions.
-    sources.sort_by_key(|(_, profile)| *profile == "stormlight-worldguide");
-    let mut modules = vec![];
-    for (file, profile) in sources {
-        let input = Input {
-            pdf: file,
-            pages: None,
-        };
-        if profile == "stormlight-worldguide" {
-            let (pdf, _) = load(&input)?;
-            stats_for_source(&pdf, profile, &stats_dir, Format::ObsidianInline, profile)?;
-            copy_sourcebooks("output".as_ref(), &mut copied)?;
-            count += 1;
-        } else {
-            let (pdf, id) = load(&input)?;
-            let s = settings(profile, None)?;
-            let end = if s.end == 0 {
-                pdf.pages().len() as u32
-            } else {
-                s.end.min(pdf.pages().len() as u32)
-            };
-            let cached = if let Some(spec) = module_statblock_spec(&s, profile, &id) {
-                module_stats(&pdf, &spec, &stats_dir, profile, s.start..=end)?
-            } else {
-                BTreeMap::new()
-            };
-            modules.push((input, cached));
-        }
-    }
-    // All shared destinations must exist before any Module links are rendered.
-    for (input, cached) in modules {
-        run(
-            Module {
-                input,
-                out_dir: None,
+                out_dir: Some(source.out_dir.clone()),
                 config: None,
-                profile: None,
+                profile: Some(source.profile.clone()),
                 chapter: None,
-                extract_statblocks: false,
-                no_statblocks: true,
-                statblocks_dir: Some(stats_dir.clone()),
-                report_dir: None,
                 strict,
             },
-            Some(&index),
+            sources,
+            Some(&mut index),
             registry,
             &mut copied,
-            cached,
         )?;
         count += 1;
     }
-    ensure!(count > 0, "No supported books found");
+    let mut cached = BTreeMap::new();
+    for source in &sources.statblocks {
+        if !source.pdf.is_file() {
+            continue;
+        }
+        let input = Input {
+            pdf: source.pdf.clone(),
+            pages: None,
+        };
+        let pdf = load(&input)?;
+        if let Some(module) = sources.modules.iter().find(|m| m.pdf == source.pdf) {
+            let s = settings(&module.profile, None)?;
+            let len = pdf.pages().len() as u32;
+            let end = if s.end == 0 { len } else { s.end.min(len) };
+            let lines = module_stats(
+                &pdf,
+                &source.pages,
+                &source.out_dir,
+                &source.profile,
+                s.start..=end,
+            )?;
+            cached.insert(source.pdf.clone(), lines);
+        } else {
+            stats_for_source(
+                &pdf,
+                &source.pages,
+                &source.out_dir,
+                Format::ObsidianInline,
+                &source.profile,
+            )?;
+        }
+        copy_sourcebooks(&sources.vault_root, &mut copied)?;
+        count += 1;
+    }
+    // All shared destinations must exist before any Module links are rendered.
+    for source in &sources.modules {
+        if !source.pdf.is_file() {
+            continue;
+        }
+        run(
+            Module {
+                input: Input {
+                    pdf: source.pdf.clone(),
+                    pages: None,
+                },
+                out_dir: Some(source.out_dir.clone()),
+                config: None,
+                profile: Some(source.profile.clone()),
+                chapter: None,
+                extract_statblocks: false,
+                no_statblocks: true,
+                statblocks_dir: Some(source.statblocks_dir.clone()),
+                report_dir: None,
+                strict,
+            },
+            sources,
+            Some(&index),
+            registry,
+            &mut copied,
+            cached.remove(&source.pdf).unwrap_or_default(),
+        )?;
+        count += 1;
+    }
+    ensure!(count > 0, "No configured source files found");
     Ok(())
 }
-fn module_statblock_spec(s: &Settings, profile: &str, id: &str) -> Option<String> {
+fn module_statblock_spec(s: &Settings) -> Option<String> {
     match s.adversaries.as_slice() {
         [start, end] => Some(format!("{start}-{end}")),
-        [] => [profile, id]
-            .into_iter()
-            .find(|v| matches!(*v, "stonewalkers" | "stormlight-worldguide"))
-            .map(str::to_owned),
+        [] => None,
         pages => Some(
             pages
                 .iter()
@@ -391,28 +444,53 @@ fn module_statblock_spec(s: &Settings, profile: &str, id: &str) -> Option<String
 
 fn run(
     m: Module,
+    sources: &Sources,
     index: Option<&Lookup>,
     registry: bool,
     copied: &mut BTreeSet<PathBuf>,
     mut cached: BTreeMap<u32, Vec<Line>>,
 ) -> Result<()> {
-    let (pdf, id) = load(&m.input)?;
-    let profile = m.profile.as_deref().unwrap_or(&id);
+    let pdf = load(&m.input)?;
+    let module = sources.module(&m.input.pdf);
+    let profile = m
+        .profile
+        .as_deref()
+        .or_else(|| module.map(|source| source.profile.as_str()))
+        .unwrap_or("cosmere");
     let mut s = settings(profile, m.config.as_deref())?;
     let len = pdf.pages().len() as u32;
     let mut warnings = vec![];
+    let out = m
+        .out_dir
+        .or(s.output.modules.clone())
+        .or_else(|| module.map(|source| source.out_dir.clone()))
+        .unwrap_or_else(|| "output/modules".into());
+    fs::create_dir_all(&out)?;
+    let vault = s
+        .obsidian
+        .vault_root
+        .clone()
+        .map_or_else(|| output_vault(&out, &sources.vault_root), Ok)?;
+    fs::create_dir_all(&vault)?;
+    s.obsidian.vault_root = Some(vault.clone());
     let scanned;
     let index = if let Some(index) = index {
         index
     } else {
-        let root = s
-            .references
-            .remove("handbooks")
-            .unwrap_or_else(|| "output/Handbooks".into());
-        scanned = if registry {
-            Lookup::load(&root)?
+        scanned = if let Some(root) = s.references.remove("handbooks") {
+            if root.is_dir() && root.canonicalize()?.starts_with(vault.canonicalize()?) {
+                if registry {
+                    Lookup::load_in(&root, &vault)?
+                } else {
+                    Lookup::scan_in(&root, &vault)?
+                }
+            } else if registry {
+                Lookup::load(&root)?
+            } else {
+                Lookup::scan(&root)?
+            }
         } else {
-            Lookup::scan(&root)?
+            configured_lookup(sources, &vault, registry, module.is_none())?
         };
         &scanned
     };
@@ -437,84 +515,60 @@ fn run(
             s.expected_pages
         ))
     }
-    let out = m
-        .out_dir
-        .or(s.output.modules.clone())
-        .unwrap_or_else(|| "output/modules".into());
     let stats_dir = m
         .statblocks_dir
         .or(s.references.get("adversaries").cloned())
         .unwrap_or_else(|| out.join(safe(&s.title)).join("Adversaries"));
-    // Resolve links from the output vault, including adversaries from earlier books.
-    if s.obsidian.vault_root.is_none() {
-        let vault = out.parent().unwrap_or(&out);
-        fs::create_dir_all(vault)?;
-        s.obsidian.vault_root = Some(vault.to_path_buf());
-    }
-    if let Some(vault) = &s.obsidian.vault_root {
-        copy_sourcebooks(vault, copied)?;
-    }
+    copy_sourcebooks(&vault, copied)?;
     s.references.insert("adversaries".into(), stats_dir.clone());
-    // A collection can refer to creatures in Stonewalkers. Give that book its
-    // own copy so links remain within the collection's adversary directory.
-    if profile == "stormlight-scenarios" && !m.no_statblocks {
-        let guide = PathBuf::from("copyrighted/Stormlight World Guide.pdf");
-        if guide.is_file() {
-            let input = Input {
-                pdf: guide,
-                pages: None,
-            };
-            let (pdf, _) = load(&input)?;
-            stats_for_source(
-                &pdf,
-                "stormlight-worldguide",
-                &stats_dir,
-                Format::ObsidianInline,
-                "stormlight-worldguide",
-            )?;
-        }
-        let source = out.join("Stonewalkers").join("Adversaries");
-        if !source.is_dir() {
-            let book = PathBuf::from("copyrighted/Stonewalkers.pdf");
-            if book.is_file() {
-                let input = Input {
-                    pdf: book,
-                    pages: None,
-                };
-                let (pdf, _) = load(&input)?;
-                stats_for_source(
-                    &pdf,
-                    "stonewalkers",
-                    &source,
-                    Format::ObsidianInline,
-                    "stonewalkers",
-                )?;
-            }
-        }
-        if source.is_dir() {
-            fs::create_dir_all(&stats_dir)?;
-            for entry in fs::read_dir(source)? {
-                let entry = entry?;
-                if entry.file_type()?.is_file() {
-                    let dest = stats_dir.join(entry.file_name());
-                    fs::copy(entry.path(), &dest)?;
-                    progress::written(&dest);
-                }
-            }
-        }
-    }
     let end = if s.end == 0 { len } else { s.end.min(len) };
     ensure!(s.start <= end, "Empty extraction range");
     if !m.no_statblocks {
-        let spec = module_statblock_spec(&s, profile, &id);
-        if let Some(spec) = spec {
-            cached = module_stats(&pdf, &spec, &stats_dir, profile, s.start..=end)?;
+        let own = sources.statblock(&m.input.pdf);
+        let configured = own.map(|source| source.pages.clone());
+        let spec = if m.config.is_some() || m.profile.is_some() {
+            module_statblock_spec(&s).or(configured)
         } else {
-            ensure!(
-                !m.extract_statblocks,
-                "No adversary pages configured for {profile}"
-            );
+            configured.or_else(|| module_statblock_spec(&s))
+        };
+        let mut extracted = false;
+        if let Some(spec) = spec {
+            cached = module_stats(
+                &pdf,
+                &spec,
+                &stats_dir,
+                own.map_or(profile, |source| &source.profile),
+                s.start..=end,
+            )?;
+            extracted = true;
         }
+        if let Some(module) = module {
+            for source in &sources.statblocks {
+                if !module.statblocks.contains(&source.profile)
+                    || own.is_some_and(|own| own.pdf == source.pdf)
+                    || !source.pdf.is_file()
+                {
+                    continue;
+                }
+                let input = Input {
+                    pdf: source.pdf.clone(),
+                    pages: None,
+                };
+                let pdf = load(&input)?;
+                stats_for_source(
+                    &pdf,
+                    &source.pages,
+                    &stats_dir,
+                    Format::ObsidianInline,
+                    &source.profile,
+                )?;
+                extracted = true;
+            }
+        }
+        ensure!(
+            !m.extract_statblocks || extracted,
+            "No adversary pages configured for {profile}"
+        );
     }
     let selected = m
         .input
@@ -522,7 +576,6 @@ fn run(
         .as_deref()
         .map(|v| range(v, len as usize))
         .transpose()?;
-    fs::create_dir_all(&out)?;
     let mut pages = vec![];
     let missing: Vec<_> = (s.start..=end)
         .filter(|p| !cached.contains_key(p))
@@ -688,34 +741,45 @@ fn main() -> Result<()> {
 
 fn execute(cli: Cli) -> Result<()> {
     let registry = cli.registry;
+    let sources = Sources::load(cli.sources.as_deref())?;
     match cli.command {
         Command::Statblocks(a) => {
-            let (pdf, id) = load(&a.input)?;
-            stats_for_source(
-                &pdf,
-                a.input.pages.as_deref().unwrap_or(&id),
-                &a.out_dir,
-                a.format,
-                &id,
-            )
+            let pdf = load(&a.input)?;
+            let source = sources.statblock(&a.input.pdf);
+            let preset = a
+                .input
+                .pages
+                .as_deref()
+                .and_then(|pages| sources.preset(pages));
+            let spec = preset
+                .map(|source| source.pages.as_str())
+                .or(a.input.pages.as_deref())
+                .or_else(|| source.map(|source| source.pages.as_str()))
+                .ok_or_else(|| {
+                    anyhow::anyhow!("Use --pages for an unconfigured statblock source")
+                })?;
+            let profile = source
+                .or(preset)
+                .map_or("cosmere", |source| source.profile.as_str());
+            stats_for_source(&pdf, spec, &a.out_dir, a.format, profile)
         }
-        Command::Module(m) => run(m, None, registry, &mut BTreeSet::new(), BTreeMap::new()),
-        Command::Handbook(m) => {
-            let mut index = if registry {
-                Lookup::load(&m.out_dir)?
-            } else {
-                Lookup::default()
-            };
-            book(m, &mut index, registry, &mut BTreeSet::new())
-        }
-        Command::Extract { all: _, strict } => combined(strict, registry),
+        Command::Module(m) => run(
+            m,
+            &sources,
+            None,
+            registry,
+            &mut BTreeSet::new(),
+            BTreeMap::new(),
+        ),
+        Command::Handbook(m) => book(m, &sources, None, registry, &mut BTreeSet::new()),
+        Command::Extract { all: _, strict } => combined(&sources, strict, registry),
         Command::Inspect(a) => {
-            let (pdf, id) = load(&a)?;
+            let pdf = load(&a)?;
             let tagged = pdf
                 .xref()
                 .get::<Dict>(pdf.xref().root_id())
                 .is_some_and(|d| d.contains_key(b"StructTreeRoot".as_slice()));
-            println!("Profile {id}, {} pages, tagged {tagged}", pdf.pages().len());
+            println!("{} pages, tagged {tagged}", pdf.pages().len());
             let pages = if let Some(p) = a.pages {
                 range(&p, pdf.pages().len())?
             } else {

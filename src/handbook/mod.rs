@@ -180,7 +180,22 @@ pub fn extract(
     }
     variants.retain(|_, v| v.len() > 1);
     let root = safe(&s.title);
-    let prefix = out.file_name().unwrap_or_default().to_string_lossy();
+    fs::create_dir_all(out)?;
+    let vault = s.obsidian.vault_root.as_deref().unwrap_or_else(|| {
+        out.parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .unwrap_or(Path::new("."))
+    });
+    let prefix = out
+        .canonicalize()?
+        .strip_prefix(vault.canonicalize()?)?
+        .to_string_lossy()
+        .replace('\\', "/");
+    let prefix = if prefix.is_empty() {
+        prefix
+    } else {
+        prefix + "/"
+    };
     let pdf_name = file.file_name().unwrap_or_default().to_string_lossy();
     let full = sel.pages.is_none() && sel.chapter.is_none();
     let mut used = BTreeSet::new();
@@ -286,7 +301,7 @@ pub fn extract(
         .iter()
         .enumerate()
         .map(|(i, &owner)| {
-            let mut dest = format!("{prefix}/{}", paths[owner]);
+            let mut dest = format!("{prefix}{}", paths[owner]);
             if !headings[i].is_empty() {
                 dest.push('#');
                 dest += &headings[i];
@@ -294,7 +309,7 @@ pub fn extract(
             if available(i) {
                 if notes[i].kind == "item" && !headings[i].is_empty() {
                     if owner == i {
-                        lookup.add(&meta[i], &format!("{prefix}/{}", paths[i]));
+                        lookup.add(&meta[i], &format!("{prefix}{}", paths[i]));
                     }
                     let mut variant = meta[i].clone();
                     variant.id = section_ids[&i].clone();
@@ -482,7 +497,7 @@ pub fn extract(
                         illustration_target(&notes[i], &asset.id)
                     }
                 }) {
-                    extra[i] += &format!("\n![[{prefix}/{}]]\n", asset.path);
+                    extra[i] += &format!("\n![[{prefix}{}]]\n", asset.path);
                 } else if full {
                     w.push(format!("PDF {p}: unassigned illustration {}", asset.who));
                 }
@@ -672,6 +687,6 @@ pub fn extract(
     if full {
         write(out, &format!("{root}/{root}"), &index)?;
     }
-    w.extend(validate(&out.join(root), out.parent().unwrap_or(out))?);
+    w.extend(validate(&out.join(root), vault)?);
     Ok(files.len() + usize::from(full))
 }

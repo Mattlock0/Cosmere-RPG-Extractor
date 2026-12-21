@@ -40,7 +40,7 @@ The original exploratory run spent 26.1 of 35.25 seconds in page processing. The
 
 All four optimized runs matched the serial baseline by relative path and SHA-256 for **693 files** each. The comparison covered 618 vault Markdown files, three Markdown reports, 66 PNGs, one JPEG and five copied PDFs. This checks formatted text, links, native image bytes, metadata and diagnostics. It establishes equivalence to the previous extractor. Existing transcription errors in the baseline would also be preserved.
 
-Build each revision with `cargo build --release --locked` and save the executables separately. Run each executable from a fresh ignored staging directory containing the same `copyrighted/` inputs. Time `extract --all --strict` and capture stderr for per-stage timings. Compare the full relative-path inventories and file hashes under each output directory. Check both vault sections independently with `validate --out-dir output/Handbooks --vault-root output --strict` and `validate --out-dir output/modules --vault-root output --strict`.
+Build each revision with `cargo build --release --locked` and save the executables separately. Run each executable from a fresh ignored staging directory containing the same `copyrighted/` inputs. Time `extract --all --strict` and capture stderr for per-stage timings. Compare the full relative-path inventories and file hashes under each output directory. Check both vault sections independently with `validate --out-dir output/Stormlight/Handbooks --vault-root output --strict` and `validate --out-dir output/Stormlight/Modules --vault-root output --strict`.
 
 ## Progress reporting
 

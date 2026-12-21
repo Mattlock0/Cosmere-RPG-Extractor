@@ -11,10 +11,10 @@ fn run(args: &[&str], cwd: &Path) -> std::process::Output {
         .output()
         .unwrap()
 }
-fn fixture() -> PathBuf {
+fn fixture(name: &str) -> PathBuf {
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("target")
-        .join(format!("fixture-{}", std::process::id()));
+        .join(format!("fixture-{name}-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();
     // Deliberately write the right column first. The image is a raw 120 x 120 red square.
     let content = "BT /F 23 Tf 100 720 Td (The Crossing) Tj ET\nBT /F 18 Tf 320 610 Td (Arrive) Tj /F 10 Tf 0 -25 Td (See map 1 and map 1.) Tj ET\nBT /F 18 Tf 55 610 Td (Running This Chapter) Tj /F 10 Tf 0 -25 Td (Guidance.) Tj ET\nBT /F 12 Tf 320 500 Td (Map 1: Camp) Tj ET\nq 120 0 0 120 320 350 cm /Im Do Q";
@@ -63,7 +63,7 @@ fn verify_page_batches(dir: &Path) {
 
 #[test]
 fn synthetic_pipeline() {
-    let dir = fixture();
+    let dir = fixture("pipeline");
     verify_page_batches(&dir);
     fs::create_dir_all(dir.join("copyrighted")).unwrap();
     fs::copy(dir.join("Demo.pdf"), dir.join("copyrighted/Demo.pdf")).unwrap();
@@ -253,6 +253,13 @@ fn combined_adversaries_prefer_world_guide() {
         .join(format!("combined-fixture-{}", std::process::id()));
     let sources = dir.join("copyrighted");
     fs::create_dir_all(&sources).unwrap();
+    adversary_pdf(
+        &sources.join("Advanced Adversaries.pdf"),
+        21,
+        5,
+        1,
+        "Soldier",
+    );
     adversary_pdf(&sources.join("Stonewalkers.pdf"), 173, 136, 2, "Guard");
     adversary_pdf(
         &sources.join("Stormlight World Guide.pdf"),
@@ -261,6 +268,7 @@ fn combined_adversaries_prefer_world_guide() {
         5,
         "Hunter",
     );
+    fs::write(sources.join("Extra Stonewalkers.pdf"), "Unconfigured PDF").unwrap();
     let result = run(&["extract", "--all"], &dir);
     assert!(result.status.success(), "{result:?}");
     let shared = dir.join("output/Stormlight/Adversaries");
@@ -268,11 +276,77 @@ fn combined_adversaries_prefer_world_guide() {
     assert!(scout.contains("focus: 5"), "{scout}");
     assert!(shared.join("Guard.md").is_file());
     assert!(shared.join("Hunter.md").is_file());
-    assert_eq!(fs::read_dir(&shared).unwrap().count(), 3);
+    assert!(shared.join("Soldier.md").is_file());
+    assert_eq!(fs::read_dir(&shared).unwrap().count(), 4);
     assert!(
-        !dir.join("output/modules/Stonewalkers/Adversaries/Scout.md")
+        !dir.join("output/Stormlight/Modules/Stonewalkers/Adversaries/Scout.md")
             .exists()
     );
+    assert!(
+        dir.join("output/Stormlight/Modules/Stonewalkers/Stonewalkers.md")
+            .is_file()
+    );
+}
+
+#[test]
+fn combined_uses_explicit_source_config() {
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("target")
+        .join(format!("configured-fixture-{}", std::process::id()));
+    fs::create_dir_all(dir.join("copyrighted")).unwrap();
+    adversary_pdf(&dir.join("copyrighted/Custom.pdf"), 2, 1, 7, "Sentinel");
+    fs::write(dir.join("sources.yaml"), "statblocks:\n  - pdf: copyrighted/Custom.pdf\n    profile: custom\n    pages: 1-2\n    out_dir: output/Custom/Adversaries\n").unwrap();
+    let result = run(&["extract", "--all", "--strict"], &dir);
+    assert!(result.status.success(), "{result:?}");
+    let scout = fs::read_to_string(dir.join("output/Custom/Adversaries/Scout.md")).unwrap();
+    assert!(scout.contains("focus: 7"), "{scout}");
+    assert!(dir.join("output/Custom/Adversaries/Sentinel.md").is_file());
+}
+
+#[test]
+fn configured_book_outputs_share_a_vault_root() {
+    let dir = fixture("nested-outputs");
+    fs::create_dir_all(dir.join("copyrighted")).unwrap();
+    fs::copy(dir.join("Demo.pdf"), dir.join("copyrighted/Demo.pdf")).unwrap();
+    fs::write(
+        dir.join("manual.yaml"),
+        "title: Test Manual\nsetting: North\nstart: 1\nend: 1\nchapters: {1: Navigation}\n",
+    )
+    .unwrap();
+    fs::write(dir.join("sources.yaml"), "vault_root: vault\nhandbooks:\n  - pdf: copyrighted/Demo.pdf\n    profile: manual.yaml\n    out_dir: vault/North/Handbooks\nmodules:\n  - pdf: copyrighted/Demo.pdf\n    profile: cosmere\n    out_dir: vault/North/Modules\n    statblocks_dir: vault/North/Adversaries\n").unwrap();
+    let result = run(&["extract", "--all", "--registry", "--strict"], &dir);
+    assert!(result.status.success(), "{result:?}");
+    let vault = dir.join("vault");
+    let handbooks = vault.join("North/Handbooks");
+    let modules = vault.join("North/Modules");
+    let manual = fs::read_to_string(handbooks.join("Test Manual/Test Manual.md")).unwrap();
+    assert!(manual.contains("[[North/Handbooks/Test Manual/Chapters/Navigation"));
+    let scene = modules.join("Demo/01 - The Crossing/01 - Arrive.md");
+    let text = fs::read_to_string(&scene).unwrap();
+    assert!(text.contains("![[North/Modules/Demo/Assets/Maps/Map 1 - Camp.png]]"));
+    assert!(vault.join("copyrighted/Demo.pdf").is_file());
+    assert!(!vault.join("North/copyrighted").exists());
+    let scanned = cosmere_rpg_extractor::handbook::Lookup::scan_in(&handbooks, &vault).unwrap();
+    let cached = cosmere_rpg_extractor::handbook::Lookup::load_in(&handbooks, &vault).unwrap();
+    assert_eq!(scanned.candidates("North").0, cached.candidates("North").0);
+    assert_eq!(
+        cached.candidates("North").0["arrive"],
+        "North/Handbooks/Test Manual/Chapters/Navigation#Arrive"
+    );
+    for args in [
+        vec!["module", "--pdf", "copyrighted/Demo.pdf", "--strict"],
+        vec![
+            "module",
+            "--registry",
+            "--pdf",
+            "copyrighted/Demo.pdf",
+            "--strict",
+        ],
+    ] {
+        let result = run(&args, &dir);
+        assert!(result.status.success(), "{result:?}");
+        assert_eq!(fs::read_to_string(&scene).unwrap(), text);
+    }
 }
 
 #[test]

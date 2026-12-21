@@ -3,6 +3,7 @@ pub mod errata_site;
 pub mod handbook;
 pub mod progress;
 pub mod shared;
+pub mod sources;
 use shared::pdf;
 pub mod modules;
 #[cfg(all(test, copyrighted))]
@@ -24,14 +25,10 @@ pub use crate::structure::Beast;
 
 pub mod pages {
     pub fn resolve(s: &str) -> &str {
-        match s {
-            "stormlight-worldguide" => STORMLIGHT_WORLDGUIDE,
-            "stonewalkers" => STONEWALKERS,
-            o => o,
-        }
+        crate::sources::Sources::defaults()
+            .preset(s)
+            .map_or(s, |source| source.pages.as_str())
     }
-    pub const STORMLIGHT_WORLDGUIDE: &str = "191-269";
-    pub const STONEWALKERS: &str = "136-170";
 }
 
 impl Beast {

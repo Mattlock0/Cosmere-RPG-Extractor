@@ -57,9 +57,11 @@ fn extract_pages(
     let mut positioned = BTreeMap::new();
     for (n, result) in pdf::ordered_pages(pdf, "Extracting adversary pages", pages, |reader, n| {
         if module.as_ref().is_some_and(|range| range.contains(&n)) {
-            pdf::lines_and_text(reader, n).map(|(lines, text)| (Some(lines), text))
-        } else {
+            pdf::lines_and_statblock_text(reader, n).map(|(lines, text)| (Some(lines), text))
+        } else if format == Format::Raw {
             pdf::page_text(reader, n).map(|text| (None, text))
+        } else {
+            pdf::statblock_text(reader, n).map(|text| (None, text))
         }
     }) {
         let (lines, text) = result?;

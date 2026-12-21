@@ -329,13 +329,11 @@ fn attributes(s: &str) -> IResult<(Attributes, Defenses)> {
 /// Swordmaster Ardent
 /// Tier 1 Rival – Medium Humanoid
 /// ```
-fn find_head(s: &str) -> IResult<(String, u64, Role, Option<String>, String)> {
-    let (s, (_ignored_pretext, (title, _newline, tier, _space, role))) = many_till(
-        anychar.map(|_| ()),
-        (into(title.trim()), multispace1, tier, space1, role),
-    )
-    .context("find beast")
-    .parse_complete(s)?;
+fn find_head(s: &str) -> IResult<(String, Option<u64>, Role, Option<String>, String)> {
+    let (s, (_ignored_pretext, (title, (tier, role)))) =
+        many_till(anychar.map(|_| ()), statblock_head)
+            .context("find beast")
+            .parse_complete(s)?;
     let (s, _dash) = (multispace0, one_of("–-"), multispace0)
         .context("dash before size")
         .parse_complete(s)?;
@@ -352,6 +350,17 @@ fn find_head(s: &str) -> IResult<(String, u64, Role, Option<String>, String)> {
         let (s, kind) = into(take_until("\n").trim()).parse_complete(s)?;
         Ok((s, (title, tier, role, None, kind)))
     }
+}
+
+fn statblock_head(s: &str) -> IResult<(String, (Option<u64>, Role))> {
+    (
+        terminated(into(title.trim()), multispace1),
+        alt((
+            (tier, space1, role).map(|(tier, _, role)| (Some(tier), role)),
+            tag("Special Companion").map(|_| (None, Role::SpecialCompanion)),
+        )),
+    )
+        .parse_complete(s)
 }
 
 fn title(i: &str) -> IResult<&str> {
@@ -454,7 +463,25 @@ fn action_section(s: &str) -> IResult<ActionSection> {
     ))
 }
 
+fn page_footer(paragraph: &str) -> bool {
+    let footer = paragraph.trim();
+    !footer.contains('\n')
+        && footer.rsplit_once(' ').is_some_and(|(label, page)| {
+            page.parse::<u32>().is_ok()
+                && label.split_whitespace().all(|word| {
+                    word.starts_with(char::is_uppercase) && word.chars().all(char::is_alphabetic)
+                })
+        })
+}
+
+fn skip_page_footer(s: &str) -> &str {
+    s.split_once("\n\n")
+        .filter(|(paragraph, _)| page_footer(paragraph))
+        .map_or(s, |(_, rest)| rest.trim_start())
+}
+
 fn action(s: &str) -> IResult<Action> {
+    let s = skip_page_footer(s);
     // A heading such as "special actions" starts with a valid activation.
     let (s, _) = not(action_heading).parse_complete(s)?;
     // next action should be separated by a double linebreak, if this yields
@@ -474,11 +501,16 @@ fn action(s: &str) -> IResult<Action> {
     // introduce blank lines within the same action.
     loop {
         let next = tail.trim_start();
+        let continuation_before_action = next.split_once("\n\n").is_some_and(|(_, rest)| {
+            let rest = rest.trim_start();
+            action_activation(rest).is_ok() || rest.starts_with(OPPORTUNITIES)
+        });
         if next.is_empty()
             || action_activation(next).is_ok()
             || action_heading(next).is_ok()
             || next.starts_with("Appendix ")
             || next.starts_with("Chapter ")
+            || page_footer(next.split("\n\n").next().unwrap_or_default())
             || next
                 .lines()
                 .next()
@@ -486,8 +518,9 @@ fn action(s: &str) -> IResult<Action> {
             || !(paragraph.contains('◆')
                 || paragraph.ends_with(' ')
                 || paragraph.trim_end().ends_with(':')
+                || continuation_before_action
                 || tail.starts_with("\n\n "))
-            || find_head(tail).is_ok()
+            || statblock_head(next).is_ok()
         {
             break;
         }
@@ -507,6 +540,7 @@ fn action(s: &str) -> IResult<Action> {
 const OPPORTUNITIES: &str = "opportunities and complications";
 
 fn opportunities_and_complications(s: &str) -> IResult<(Option<String>, Option<String>)> {
+    let s = skip_page_footer(s);
     let (s, header) = opt(tag(OPPORTUNITIES)).parse_complete(s)?;
     if header.is_none() {
         return Ok((s, (None, None)));
@@ -523,7 +557,7 @@ fn opportunities_and_complications(s: &str) -> IResult<(Option<String>, Option<S
     .parse_complete(s)?;
     let (s, complication) = leading_ws(preceded(
         (tag("Complication"), space0, opt(char('.'))),
-        leading_ws(into(take_until("\n\n").trim())),
+        leading_ws(into(take_until("\n\n").or(rest).trim())),
     ))
     .parse_complete(s)?;
     Ok((s, (Some(opportunity), Some(complication))))
@@ -575,6 +609,12 @@ fn test_action() {
 fn action_continuations_stop_at_sections() {
     let (_, last) = action("▶ Wait. Pause. \n\n Chapter 8: Bestiary 123").unwrap();
     assert_eq!(last.desc, "Pause.");
+    let (_, last) = action("▶ Wait. Pause. \n\n Adversaries 7\n\nARTIST").unwrap();
+    assert_eq!(last.desc, "Pause.");
+    let (remaining, first) = action("▶ Wait. Pause.\n\n Adversaries 7\n\n▶▶ Move. Walk.").unwrap();
+    assert_eq!(first.desc, "Pause.");
+    let (_, second) = action(remaining.trim_start()).unwrap();
+    assert_eq!(second.name, "Move");
     for (first, more) in [
         ("Choose one:", "First. Move.\nSecond. Wait."),
         ("Move until ", "the next turn.\n\n If blocked, wait."),
@@ -587,6 +627,31 @@ fn action_continuations_stop_at_sections() {
         let (remaining, _) = action(remaining.trim_start()).unwrap();
         assert_eq!(remaining.trim(), "opportunities and complications");
     }
+}
+
+#[test]
+fn action_continuation_and_final_outcome_at_page_end() {
+    let text = "▶ First. Choose one:\n\nChoice A. Move.\nChoice B. Wait.\n\nThis effect ends next turn.\n\n▶▶ Second. Rest.\n\nopportunities and complications\n\nOpportunity. Move.\nComplication. Wait.";
+    let (remaining, first) = action(text).unwrap();
+    assert!(first.desc.ends_with("This effect ends next turn."));
+    let (remaining, second) = action(remaining.trim_start()).unwrap();
+    assert_eq!(second.activation, Activation::Two);
+    let (_, (opportunity, complication)) =
+        opportunities_and_complications(remaining.trim_start()).unwrap();
+    assert_eq!(opportunity.as_deref(), Some("Move."));
+    assert_eq!(complication.as_deref(), Some("Wait."));
+}
+
+#[test]
+fn special_companions_preserve_absent_tier_and_separate_statblocks() {
+    let block = "Special Companion – Small Animal\nPhysical Cognitive Spiritual\nstr def spd int def wil awa def pre\n1 14 3 0 11 1 3 16 3\n\nHealth: 18 (14–22) Focus: 2 Investiture: 0\nMovement: 30 ft.\nSenses: 20 ft. (sight)\n\nactions\n\n▶ Watch. Look closely.";
+    let entries = parse_page(&format!("Scout\n{block}\n\nGuard\n{block}"));
+    assert_eq!(entries.len(), 2);
+    assert_eq!(entries[0].tier, None);
+    assert_eq!(entries[0].role, Role::SpecialCompanion);
+    assert_eq!(entries[0].actions.len(), 1);
+    assert_eq!(entries[1].name, "Guard");
+    assert!(entries[0].to_yaml().contains("role: Special Companion"));
 }
 
 #[test]
@@ -741,7 +806,9 @@ ASdhluadlbasd
     [
         Beast {
             name: "Great Fighter",
-            tier: 2,
+            tier: Some(
+                2,
+            ),
             role: Rival,
             size: Some(
                 "Medium",
