@@ -11,7 +11,7 @@ struct UniqueTrait {
 fn append_text(text: &mut String, line: &str) {
     if text.ends_with('-') && line.starts_with(char::is_lowercase) {
         text.pop();
-    } else if !text.is_empty() {
+    } else if !text.is_empty() && !text.ends_with('-') {
         text.push(' ');
     }
     text.push_str(line);
@@ -76,6 +76,7 @@ impl Item {
         // indented, including the first line after a column break.
         let at_margin = (line.x - margin).abs() < 4.;
         if !self.unique_traits_note.is_empty()
+            || (text.starts_with("If you have ") && text.contains("expertise"))
             || (at_margin && !self.unique_traits.is_empty() && line.y - previous_y > 16.)
         {
             append_text(&mut self.unique_traits_note, text);
@@ -188,4 +189,33 @@ fn item_damage_and_optional_fields() {
     assert_eq!(item.weight.as_deref(), Some("1 lb."));
     assert_eq!(item.price, None);
     assert_eq!(item.expert_traits, ["Unique (special rule)"]);
+}
+
+#[test]
+fn expert_item_trait_on_following_page_keeps_its_condition() {
+    let mut item = Item::default();
+    for (x, y, text) in [
+        (
+            318.,
+            620.,
+            "Unique Traits. The cloak has the following trait:",
+        ),
+        (318., 640., "Veil. Gain an advantage."),
+        (57., 60., "If you have the specialist expertise, also add"),
+        (57., 73., "the following special expert trait:"),
+        (57., 90., "Presence. Gain a further benefit."),
+    ] {
+        item.push(&super::Line {
+            x,
+            y,
+            text: text.into(),
+            ..Default::default()
+        });
+    }
+    assert_eq!(item.unique_traits[0].desc, "Gain an advantage.");
+    assert!(item.unique_traits_note.contains("specialist expertise"));
+    assert!(
+        item.unique_traits_note
+            .contains("Presence. Gain a further benefit.")
+    );
 }

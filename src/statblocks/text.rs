@@ -169,29 +169,19 @@ fn beast_with_pretext(s: &str) -> IResult<Beast> {
     }
     let (s, after) = opt(leading_ws(immunities)).parse_complete(s)?;
     let immunities = before.or(after).unwrap_or_default();
-    let skills = |name| {
-        leading_ws(opt(named_value(
-            name,
-            terminated(
-                separated_list0(leading_ws(char(',')), leading_ws(skill)),
-                opt(char(',')),
-            ),
-        )))
-        .map(|o| o.unwrap_or_default())
-    };
+    let skills = |name| leading_ws(opt(skill_group(name))).map(|o| o.unwrap_or_default());
     let (s, physical_skills) = skills("Physical Skills").parse_complete(s)?;
     let (s, cognitive_skills) = skills("Cognitive Skills").parse_complete(s)?;
     let (s, spiritual_skills) = skills("Spiritual Skills").parse_complete(s)?;
-    let surge_label = if s.trim_start().starts_with("Surges:") {
-        "Surges"
-    } else {
-        "Surge Skills"
-    };
-    let (s, surge_skills) = skills(surge_label).parse_complete(s)?;
-    let (s, mut metallic_art_skills) = skills("Metallic Art Skills").parse_complete(s)?;
-    for skill in &mut metallic_art_skills {
-        skill.name.retain(|c| !c.is_whitespace());
-    }
+    let (s, invested_groups) = many0(leading_ws(alt((
+        skill_group("Invested Skills"),
+        skill_group("Surge Skills"),
+        skill_group("Surges"),
+        metallic_art_skill_group("Metallic Art Skills"),
+        metallic_art_skill_group("Metallic Arts Skills"),
+    ))))
+    .parse_complete(s)?;
+    let invested_skills = invested_groups.into_iter().flatten().collect();
     let (s, languages) = opt(leading_ws(named_value("Languages", languages))).parse_complete(s)?;
 
     let (s, features) = leading_ws(opt(preceded(
@@ -230,8 +220,7 @@ fn beast_with_pretext(s: &str) -> IResult<Beast> {
             physical_skills,
             cognitive_skills,
             spiritual_skills,
-            surge_skills,
-            metallic_art_skills,
+            invested_skills,
             languages,
             features: features.unwrap_or_default(),
             actions: actions.unwrap_or_default(),
@@ -397,6 +386,25 @@ fn tier(i: &str) -> IResult<u64> {
 
 fn role(i: &str) -> IResult<Role> {
     alpha1.map_res(Role::from_str).parse_complete(i)
+}
+
+fn skill_group<'a>(name: &'static str) -> impl Parser<'a, Vec<Skill>> {
+    named_value(
+        name,
+        terminated(
+            separated_list0(leading_ws(char(',')), leading_ws(skill)),
+            opt(char(',')),
+        ),
+    )
+}
+
+fn metallic_art_skill_group<'a>(name: &'static str) -> impl Parser<'a, Vec<Skill>> {
+    skill_group(name).map(|mut skills| {
+        for skill in &mut skills {
+            skill.name.retain(|c| !c.is_whitespace());
+        }
+        skills
+    })
 }
 
 fn skill(s: &str) -> IResult<Skill> {
@@ -766,7 +774,7 @@ Complication . Lose focus.
 Scout Tactics",
     );
     let scout = &parsed[0];
-    assert_eq!(scout.surge_skills.len(), 1);
+    assert_eq!(scout.invested_skills.len(), 1);
     assert_eq!(scout.actions.len(), 1);
     assert_eq!(scout.action_sections.len(), 2);
     assert_eq!(scout.action_sections[0].title, "third ideal actions");
@@ -958,8 +966,7 @@ ASdhluadlbasd
                     value: "4",
                 },
             ],
-            surge_skills: [],
-            metallic_art_skills: [],
+            invested_skills: [],
             languages: Some(
                 [
                     "every",
@@ -991,7 +998,7 @@ ASdhluadlbasd
 }
 
 #[test]
-fn conditional_stats_and_metallic_art_skills_preserve_actions() {
+fn conditional_stats_and_invested_skills_preserve_actions() {
     let text = "Runner
 Tier 2 Rival – Medium Humanoid
 Physical Cognitive Spiritual
@@ -1004,6 +1011,8 @@ Movement: 25 ft. while alert
 Senses: 10 ft . (sight)
 Metallic Art Skills: Allomancy +5 (2 ranks; Iron), Feru-
 chemy +4 (2 ranks; Steel)
+Surge Skills: Gravitation +6 (3 ranks)
+Invested Skills: Adhesion +3
 
 features
 
@@ -1023,8 +1032,13 @@ Complication. The GM can spend  from an enemy’s test to end the effect.";
     let runner = &entries[0];
     assert_eq!(runner.deflect.as_ref().unwrap().desc, ", unless protected");
     assert_eq!(runner.movement.desc.as_deref(), Some("while alert"));
-    assert_eq!(runner.metallic_art_skills.len(), 2);
-    assert_eq!(runner.metallic_art_skills[1].name, "Feruchemy");
+    assert_eq!(runner.invested_skills.len(), 4);
+    assert_eq!(runner.invested_skills[2].name, "Gravitation");
+    assert_eq!(runner.invested_skills[3].name, "Adhesion");
+    assert!(runner.to_yaml().contains("invested_skills:"));
+    assert!(!runner.to_yaml().contains("surge_skills:"));
+    assert!(!runner.to_yaml().contains("metallic_art_skills:"));
+    assert_eq!(runner.invested_skills[1].name, "Feruchemy");
     assert_eq!(runner.features.len(), 1);
     assert_eq!(runner.actions.len(), 2);
     assert_eq!(

@@ -1,5 +1,6 @@
 columns: 2
 # Physical PDF pages for rules without a standalone item note.
+handbook_title: Stormlight Handbook
 handbook_items:
   javelin: 250
   shortspear: 250

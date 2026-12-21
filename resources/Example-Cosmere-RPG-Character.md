@@ -49,6 +49,7 @@ skill_ranks:
   Stealth: 0
   Survival: 0
   Thievery: 0
+  # Invested Skills. Include any skills your character has unlocked.
   Abrasion: 0
   Adhesion: 0
   Cohesion: 0
@@ -59,6 +60,8 @@ skill_ranks:
   Transformation: 0
   Tension: 0
   Transportation: 0
+  # Allomancy: 0
+  # Feruchemy: 0
 # Modifiers default to attribute + rank. Add only the totals you want to override.
 # skill_modifiers:
 #   Agility: 6

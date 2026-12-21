@@ -573,7 +573,13 @@ fn run(
     let missing: Vec<_> = (s.start..=end)
         .filter(|p| !cached.contains_key(p))
         .collect();
-    for (p, result) in ordered_pages(&pdf, "Reading Module pages", missing, lines) {
+    let text_pdf = cosmere_rpg_extractor::shared::pdf::text_copy(&pdf, &s.text_only_pages)?;
+    for (p, result) in ordered_pages(
+        text_pdf.as_ref().unwrap_or(&pdf),
+        "Reading Module pages",
+        missing,
+        lines,
+    ) {
         cached.insert(p, result?);
     }
     for (p, mut ls) in cached {

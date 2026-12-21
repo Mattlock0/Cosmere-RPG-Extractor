@@ -20,6 +20,7 @@ pub struct Note {
     pub body: String,
     pub item: Option<super::item::Item>,
     pub heads: Vec<String>,
+    pub heading_aliases: Vec<(String, String, String)>,
     pub maps: BTreeSet<String>,
     pub pics: Vec<String>,
     pub related_modules: Vec<String>,
@@ -238,6 +239,66 @@ fn battle_flowchart(lines: &mut Vec<Line>, start: usize) {
     );
 }
 
+// A bottom diagram may extend past the usual footer cutoff. Extract its
+// boxes before trimming margins and append it after both prose columns.
+fn bottom_chart(
+    lines: &mut Vec<Line>,
+    chart: &super::config::Flowchart,
+    page: u32,
+    warnings: &mut Vec<String>,
+) -> Line {
+    let mut body = String::from("```mermaid\nflowchart TD\n");
+    let mut boxes = vec![Vec::new(); chart.nodes.len()];
+    lines.retain(|line| {
+        if line.y < chart.top {
+            return true;
+        }
+        if let Some(index) = chart.nodes.iter().position(|&[left, top, right, bottom]| {
+            (left..=right).contains(&line.x) && (top..=bottom).contains(&line.y)
+        }) {
+            boxes[index].push((line.y, normalize(&line.text)));
+        } else if !line.text.trim().is_empty() {
+            warnings.push(format!("PDF {page}: unmatched diagram text {}", line.text));
+        }
+        false
+    });
+    for (index, mut parts) in boxes.into_iter().enumerate() {
+        parts.sort_by(|a, b| a.0.total_cmp(&b.0));
+        if parts.is_empty() {
+            warnings.push(format!("PDF {page}: empty diagram node {index}"));
+            continue;
+        }
+        let mut label = parts.remove(0).1;
+        if !parts.is_empty() {
+            label.push_str("<br/>");
+            label.push_str(
+                &parts
+                    .into_iter()
+                    .map(|(_, text)| text)
+                    .collect::<Vec<_>>()
+                    .join(" "),
+            );
+        }
+        body.push_str(&format!(
+            "  N{index}[\"{}\"]\n",
+            label.replace('"', "#quot;")
+        ));
+    }
+    for &[from, to] in &chart.edges {
+        if from >= chart.nodes.len() || to >= chart.nodes.len() {
+            warnings.push(format!("PDF {page}: invalid diagram edge {from} to {to}"));
+            continue;
+        }
+        body.push_str(&format!("  N{from} --> N{to}\n"));
+    }
+    body.push_str("```");
+    Line {
+        text: body,
+        block: true,
+        ..Default::default()
+    }
+}
+
 pub fn order(
     lines: &mut Vec<Line>,
     p: u32,
@@ -246,9 +307,62 @@ pub fn order(
     height: f64,
     w: &mut Vec<String>,
 ) {
+    if let Some(&[x1, y1, x2, y2]) = s.map_regions.get(&p) {
+        lines.retain(|line| !((x1..=x2).contains(&line.x) && (y1..=y2).contains(&line.y)));
+    }
+    if let Some(track) = s.event_tracks.get(&p) {
+        let [x1, y1, x2, y2] = track.bounds;
+        lines.retain(|line| !((x1..=x2).contains(&line.x) && (y1..=y2).contains(&line.y)));
+    }
+    // An era badge sits above the baseline of its owning heading.
+    let badges: Vec<_> = lines
+        .iter()
+        .filter(|line| {
+            matches!(line.text.trim(), "era 1" | "era 2")
+                && lines.iter().any(|owner| {
+                    s.heading_eras.contains_key(owner.text.trim())
+                        && (owner.y - line.y).abs() < 4.
+                        && line.x >= owner.x
+                        && line.x - owner.end < 20.
+                })
+        })
+        .map(|line| (line.x, line.y))
+        .collect();
+    lines.retain(|line| !badges.contains(&(line.x, line.y)));
+    let chart = s
+        .bottom_charts
+        .get(&p)
+        .map(|spec| bottom_chart(lines, spec, p, w));
     crate::shared::layout::prepare(lines, p, s, width, height, w);
+    if let Some(top) = s.full_width_footers.get(&p) {
+        lines.sort_by_key(|line| line.y >= *top);
+    }
+    if let Some(track) = s.event_tracks.get(&p) {
+        let [x1, y1, _, _] = track.bounds;
+        let index = lines
+            .iter()
+            .position(|line| line.x >= x1 && line.y > y1)
+            .unwrap_or(lines.len());
+        lines.insert(
+            index,
+            Line {
+                x: x1,
+                y: y1,
+                block: true,
+                text: format!(
+                    "- Event: {}{}",
+                    track.name,
+                    format!("\n  - [ ] {}", track.slot).repeat(track.count)
+                ),
+                ..Default::default()
+            },
+        );
+    }
     let full = s.tables.contains(&p);
-    if s.minor.contains(&p) {
+    if s.minor.contains(&p)
+        && !s.table_columns.contains_key(&p)
+        && !s.table_regions.contains_key(&p)
+    {
         minor_rows(lines);
     }
     // A sidebar at the foot of the left column can interrupt a paragraph
@@ -265,7 +379,7 @@ pub fn order(
             .count();
         lines[side..r + count].rotate_right(count);
     }
-    event_cards(lines, None);
+    event_cards(lines, s.event_slots.get(&p).copied());
     chapter_flowchart(lines);
     if s.adversaries.len() == 2
         && (s.adversaries[0]..=s.adversaries[1]).contains(&p)
@@ -277,6 +391,63 @@ pub fn order(
     {
         // A left-column tactics box belongs after the right-column biography.
         lines[side..].rotate_left(bio - side);
+    }
+    // Some vector plot-die icons sit a few points below their table row.
+    let markers: Vec<_> =
+        lines
+            .iter()
+            .enumerate()
+            .filter_map(|(i, line)| {
+                let label = line.text.trim_end_matches('|').trim();
+                (line.size == 8.5 && matches!(label, "[Opportunity]" | "[Complication]"))
+                    .then_some((i, label.to_owned(), line.x, line.y))
+            })
+            .collect();
+    for (i, label, x, y) in markers {
+        if let Some(row) = lines
+            .iter_mut()
+            .filter(|line| {
+                line.size == 8.5
+                    && line.x > x
+                    && (line.y - y).abs() <= 4.
+                    && !line.text.contains(" | ")
+            })
+            .min_by(|a, b| (a.y - y).abs().total_cmp(&(b.y - y).abs()))
+        {
+            row.text = format!("{label} | {}", row.text);
+            lines[i].text.clear();
+        }
+    }
+    lines.retain(|line| !line.text.is_empty());
+    // Place each remaining era badge after its heading, including wrapped headings.
+    let inline_badges: Vec<_> = lines
+        .iter()
+        .filter(|line| matches!(line.text.as_str(), "era 1" | "era 2"))
+        .map(|line| (line.x, line.y))
+        .collect();
+    for (x, y) in inline_badges {
+        let Some(index) = lines.iter().position(|line| {
+            line.x == x && line.y == y && matches!(line.text.as_str(), "era 1" | "era 2")
+        }) else {
+            continue;
+        };
+        let owner = lines
+            .iter()
+            .enumerate()
+            .filter(|(_, line)| {
+                (12. ..=23.).contains(&line.size)
+                    && (line.y - y).abs() < 4.
+                    && (-3. ..=25.).contains(&(x - line.end))
+            })
+            .min_by(|(_, a), (_, b)| (a.y - y).abs().total_cmp(&(b.y - y).abs()))
+            .map(|(i, _)| i);
+        if let Some(owner) = owner {
+            let mut badge = lines.remove(index);
+            badge.text = format!("**Era {}**", badge.text.chars().last().unwrap());
+            badge.block = true;
+            let insertion = if owner > index { owner } else { owner + 1 };
+            lines.insert(insertion, badge);
+        }
     }
     let merged = crate::shared::layout::merge_lines(lines, full);
     // Wrapped table descriptions advance 12pt. A larger gap starts a new row.
@@ -320,6 +491,7 @@ pub fn order(
         previous = line.y;
         lines.push(line);
     }
+    lines.extend(chart);
 }
 // Character rows wrap at 12pt and start a new person after 16pt.
 fn minor_rows(lines: &mut Vec<Line>) {
@@ -403,7 +575,7 @@ struct Flow {
     side: bool,
 }
 impl Flow {
-    fn push(&mut self, n: &mut Note, l: &Line) {
+    fn push(&mut self, n: &mut Note, l: &Line, preserve_hyphens: bool) {
         let t = &l.text;
         if l.block {
             n.body.push_str(&format!("\n\n{t}\n\n"));
@@ -542,7 +714,9 @@ impl Flow {
             {
                 body.truncate(body.trim_end_matches('*').len());
                 if body.ends_with('-') {
-                    body.pop();
+                    if !preserve_hyphens {
+                        body.pop();
+                    }
                 } else {
                     body.push(' ');
                 }
@@ -550,8 +724,13 @@ impl Flow {
                 self.y = l.y;
                 self.x = l.x;
                 return;
-            } else if body.ends_with('-') && t.starts_with(char::is_lowercase) {
-                body.pop();
+            } else if body.ends_with('-') && (preserve_hyphens || t.starts_with(char::is_lowercase))
+            {
+                if !preserve_hyphens {
+                    body.pop();
+                }
+            } else if body.ends_with('/') && t.starts_with(char::is_lowercase) {
+                // Pronouns can wrap across a line boundary.
             } else if !body.ends_with(char::is_whitespace) {
                 body.push(' ')
             }
@@ -607,10 +786,48 @@ pub fn build(title: &str, pages: &[(u32, Vec<Line>)], s: &Settings) -> Vec<Note>
         let p = *p;
         let mut f = Flow::default();
         let has_map = lines.iter().any(|l| CAPTION.is_match(&l.text));
-        let map_only = has_map && s.map_pages.contains(&p);
+        let map_only = s.map_pages.contains(&p);
 
         let appendix = s.adversaries.contains(&p)
             || s.adversaries.len() == 2 && (s.adversaries[0]..=s.adversaries[1]).contains(&p);
+        if let Some(titles) = s.source_page_notes.get(&p) {
+            if let Some(heading) = lines.iter().find(|line| line.size == 23.) {
+                let name = &heading.text;
+                let dir = safe(name);
+                parent = notes.len();
+                current = parent;
+                count = 0;
+                notes.push(Note::new(
+                    name,
+                    "appendix",
+                    format!("{root}/{dir}/{dir}"),
+                    0,
+                    ch,
+                    p,
+                ));
+            }
+            for name in titles {
+                let path = format!("{root}/Handouts/{}", safe(name));
+                let j = if let Some(j) = notes.iter().position(|n| n.path == path) {
+                    j
+                } else {
+                    let j = notes.len();
+                    notes.push(Note::new(name, "handout", path, parent, 0, p));
+                    j
+                };
+                notes[j].end = p;
+                notes[j].body.push_str(&format!(
+                    "\n![[{}/{}.pdf#page={p}]]\n",
+                    s.obsidian
+                        .pdf_dir()
+                        .display()
+                        .to_string()
+                        .replace('\\', "/"),
+                    s.title
+                ));
+            }
+            continue;
+        }
         let mut mechanics = appendix && !lines.iter().any(|l| l.size == 23.);
         let mut tactics = None::<(f64, f64)>;
         for l in lines {
@@ -639,11 +856,11 @@ pub fn build(title: &str, pages: &[(u32, Vec<Line>)], s: &Settings) -> Vec<Note>
             if role == "ignore" || CAPTION.is_match(t) || t.starts_with("1 square") {
                 continue;
             }
-            if l.size == 23. || role == "chapter" {
+            if l.size == 23. || matches!(role, "chapter" | "appendix") {
                 if t == title || (introduction && t == "Introduction") {
                     continue;
                 }
-                let kind = if appendix || p == s.items {
+                let kind = if appendix || s.is_item_page(p) || role == "appendix" {
                     "appendix"
                 } else if t == "Introduction" {
                     "introduction"
@@ -712,11 +929,11 @@ pub fn build(title: &str, pages: &[(u32, Vec<Line>)], s: &Settings) -> Vec<Note>
             } else if s.minor.contains(&p)
                 && l.size == 8.5
                 && l.x < 90.
-                && t.contains(" | ")
+                && t.split(" | ").count() == 5
                 && !t.starts_with("Name")
             {
                 "minor"
-            } else if p == s.items && l.size == 13.5 {
+            } else if s.is_item_page(p) && (l.size == 13.5 || role == "item") {
                 "item"
             } else if role == "scene"
                 || role.is_empty()
@@ -757,8 +974,12 @@ pub fn build(title: &str, pages: &[(u32, Vec<Line>)], s: &Settings) -> Vec<Note>
                 );
                 if kind == "scene" {
                     n.num = count;
-                    if notes[parent].kind == "introduction" {
-                        n.kind = "section"
+                    if matches!(notes[parent].kind, "introduction" | "appendix") {
+                        n.kind = "section";
+                        if notes[parent].kind == "appendix" {
+                            n.ch = 0;
+                            n.num = 0;
+                        }
                     }
                 }
                 if kind == "character" {
@@ -792,12 +1013,214 @@ pub fn build(title: &str, pages: &[(u32, Vec<Line>)], s: &Settings) -> Vec<Note>
                 n.heading(t, 2);
                 continue;
             }
-            f.push(n, l);
+            f.push(n, l, s.preserve_line_hyphens);
         }
     }
     for i in (1..notes.len()).rev() {
         let j = notes[i].parent;
         notes[j].end = notes[j].end.max(notes[i].end)
     }
+    for note in &mut notes {
+        qualify_repeated_headings(note);
+    }
     notes
+}
+
+fn qualify_repeated_headings(note: &mut Note) {
+    use std::collections::BTreeMap;
+    let lines: Vec<_> = note.body.lines().collect();
+    let headings: Vec<_> = lines
+        .iter()
+        .enumerate()
+        .filter_map(|(i, line)| {
+            let title = line.trim_start_matches('#');
+            let depth = line.len() - title.len();
+            title
+                .strip_prefix(' ')
+                .filter(|_| depth > 0)
+                .map(|title| (i, depth, title))
+        })
+        .collect();
+    let mut groups = BTreeMap::<&str, Vec<usize>>::new();
+    for (i, (_, _, title)) in headings.iter().enumerate() {
+        groups.entry(title).or_default().push(i);
+    }
+    let mut occupied: BTreeSet<_> = headings
+        .iter()
+        .map(|(_, _, title)| title.to_string())
+        .collect();
+    let mut replacements = BTreeMap::new();
+    let mut ancestors: Vec<(usize, &str)> = Vec::new();
+    for &(line, depth, title) in &headings {
+        ancestors.retain(|(level, _)| *level < depth);
+        let matches = &groups[title];
+        let canonical = matches.iter().filter(|&&j| headings[j].1 <= depth).count() == 1;
+        if matches.len() > 1 && !canonical {
+            let table = lines[line + 1..]
+                .iter()
+                .find(|line| !line.trim().is_empty())
+                .is_some_and(|line| line.starts_with('|'));
+            let context = if table {
+                "Table"
+            } else {
+                ancestors
+                    .iter()
+                    .rev()
+                    .find(|(_, parent)| *parent != title)
+                    .map_or(note.name.as_str(), |(_, parent)| *parent)
+            };
+            let base = format!("{title} ({context})");
+            let mut unique = base.clone();
+            let mut ordinal = 2;
+            while !occupied.insert(unique.clone()) {
+                unique = format!("{base} {ordinal}");
+                ordinal += 1;
+            }
+            note.heading_aliases
+                .push((title.to_owned(), unique.clone(), context.to_owned()));
+            replacements.insert(line, unique);
+        }
+        ancestors.push((depth, title));
+    }
+    if replacements.is_empty() {
+        return;
+    }
+    note.heads = headings
+        .iter()
+        .map(|(line, _, title)| {
+            replacements
+                .get(line)
+                .cloned()
+                .unwrap_or_else(|| title.to_string())
+        })
+        .collect();
+    let mut body = String::new();
+    for (i, line) in lines.iter().enumerate() {
+        if let Some(title) = replacements.get(&i) {
+            body.push_str(&format!(
+                "{} {title}",
+                line.split_whitespace().next().unwrap()
+            ));
+        } else {
+            body.push_str(line);
+        }
+        body.push('\n');
+    }
+    note.body = body;
+}
+
+#[test]
+fn reviewed_art_and_event_regions_preserve_surrounding_prose() {
+    use super::config::EventTrack;
+    let mut settings = Settings::default();
+    settings.columns = 2;
+    settings.map_regions.insert(7, [0., 0., 612., 300.]);
+    settings.event_tracks.insert(
+        7,
+        EventTrack {
+            bounds: [310., 400., 570., 575.],
+            name: "A Test Event".into(),
+            slot: "Opportunity".into(),
+            count: 4,
+        },
+    );
+    let line = |x, y, size, text: &str| Line {
+        x,
+        y,
+        size,
+        text: text.into(),
+        ..Default::default()
+    };
+    let mut lines = vec![
+        line(100., 100., 18., "Map Label"),
+        line(57., 350., 9.5, "Narrative text."),
+        line(318., 390., 16., "Event Rules"),
+        line(420., 430., 10.2, "EVENT"),
+        line(318., 600., 9.5, "After the card."),
+    ];
+    let mut warnings = vec![];
+    order(&mut lines, 7, &settings, 612., 792., &mut warnings);
+    assert!(warnings.is_empty());
+    assert_eq!(lines.len(), 4);
+    assert_eq!(lines[0].text, "Narrative text.");
+    assert_eq!(lines[1].text, "Event Rules");
+    assert!(lines[2].block);
+    assert_eq!(lines[2].text.matches("- [ ] Opportunity").count(), 4);
+    assert_eq!(lines[3].text, "After the card.");
+}
+
+#[test]
+fn source_handout_spanning_two_pages_has_one_destination() {
+    let mut settings = Settings {
+        title: "Example Adventure".into(),
+        scene_size: 18.,
+        ..Default::default()
+    };
+    settings
+        .source_page_notes
+        .insert(2, vec!["Newspaper".into(), "Letter".into()]);
+    settings
+        .source_page_notes
+        .insert(3, vec!["Newspaper".into()]);
+    let heading = Line {
+        size: 23.,
+        text: "Handouts".into(),
+        ..Default::default()
+    };
+    let pages = vec![(1, vec![]), (2, vec![heading]), (3, vec![])];
+    let notes = build(&settings.title, &pages, &settings);
+    let newspaper = notes.iter().find(|n| n.name == "Newspaper").unwrap();
+    assert_eq!(newspaper.kind, "handout");
+    assert_eq!(newspaper.end, 3);
+    assert!(newspaper.body.contains("Example Adventure.pdf#page=2"));
+    assert!(newspaper.body.contains("Example Adventure.pdf#page=3"));
+    assert_eq!(notes.iter().filter(|n| n.name == "Newspaper").count(), 1);
+}
+
+#[test]
+fn repeated_headings_are_qualified_by_their_owning_section() {
+    let mut note = Note::new("Example", "scene", "Example".into(), 0, 1, 1);
+    note.heading("Room One", 2);
+    note.heading("Aftermath", 3);
+    note.heading("Room Two", 2);
+    note.heading("Aftermath", 3);
+    note.heading("Rewards", 2);
+    note.heading("Rewards", 4);
+    note.body
+        .push_str("| Item | Count |\n| --- | --- |\n| Box | 1 |\n");
+    qualify_repeated_headings(&mut note);
+    assert!(note.body.contains("### Aftermath (Room One)"));
+    assert!(note.body.contains("### Aftermath (Room Two)"));
+    assert!(note.body.contains("## Rewards\n"));
+    assert!(note.body.contains("#### Rewards (Table)"));
+}
+
+#[test]
+fn bottom_diagram_keeps_columns_and_outcomes_separate() {
+    let spec = super::config::Flowchart {
+        top: 500.,
+        nodes: vec![[0., 500., 300., 780.], [301., 500., 600., 780.]],
+        edges: vec![[0, 1]],
+    };
+    let line = |x, y, text: &str| Line {
+        x,
+        y,
+        text: text.into(),
+        ..Default::default()
+    };
+    let mut lines = vec![
+        line(10., 100., "Prose"),
+        line(320., 761., "Success"),
+        line(10., 530., "Start"),
+        line(320., 530., "Finish"),
+        line(10., 550., "Find clues"),
+    ];
+    let mut warnings = vec![];
+    let chart = bottom_chart(&mut lines, &spec, 1, &mut warnings);
+    assert!(warnings.is_empty());
+    assert_eq!(lines.len(), 1);
+    assert_eq!(lines[0].text, "Prose");
+    assert!(chart.block && chart.text.contains("Start<br/>Find clues"));
+    assert!(chart.text.contains("Finish<br/>Success"));
+    assert!(chart.text.contains("N0 --> N1"));
 }

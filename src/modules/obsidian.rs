@@ -105,6 +105,9 @@ fn meta(n: &Note, title: &str, s: &Settings) -> String {
     if n.item.is_some() {
         a += "statblock: inline\n";
     }
+    if let Some(era) = s.heading_eras.get(&n.name) {
+        a += &format!("era: {era}\n");
+    }
     if n.ch > 0 && n.kind != "appendix" && n.kind != "item" {
         a += &format!("chapter: {}\n", n.ch)
     }
@@ -163,6 +166,11 @@ pub fn render(
         .as_deref()
         .unwrap_or(&crate::sources::Sources::defaults().vault_root)
         .canonicalize()?;
+    let source_path = s.obsidian.pdf_dir().join(format!("{}.pdf", s.title));
+    let source_pdf = vault
+        .join(&source_path)
+        .is_file()
+        .then(|| source_path.to_string_lossy().replace('\\', "/"));
     let dir = out.canonicalize()?;
     let prefix = dir
         .strip_prefix(&vault)?
@@ -266,9 +274,18 @@ pub fn render(
                 .or_default()
                 .push((i, format!("{dest}#{h}")))
         }
+        for (original, heading, _) in &n.heading_aliases {
+            local
+                .entry(key(original))
+                .or_default()
+                .push((i, format!("{dest}#{heading}")));
+        }
     }
     let mut actors = stats.clone();
-    if let Some(book) = terms.get("stormlight handbook") {
+    if let Some(book) = terms
+        .get("stormlight handbook")
+        .filter(|_| s.setting.is_empty() || s.setting == "Stormlight")
+    {
         actors
             .entry("horse".into())
             .or_insert_with(|| format!("{book}#page=374"));
@@ -336,16 +353,20 @@ pub fn render(
     let navlink = |i: usize| link(&(prefix.clone() + &notes[i].path), &notes[i].name);
     let mut backlinks = BTreeMap::<String, BTreeSet<String>>::new();
     let chapter_ref = Regex::new(r"(?i)^.{0,28}?chapter (\d+)\b")?;
-    let special_item = Regex::new(r"\*\*\*([^*\[\]\n]+)\*\*\*")?;
+    let special_item = Regex::new(r"\*\*\*([^*\n]+)\*\*\*")?;
     // Scan independent bodies concurrently, then resolve references and
     // accumulate backlinks and diagnostics in the original note order.
     let bodies: Vec<_> = notes
         .iter()
         .map(|n| {
-            n.body.replace(
-                "**Skybreaker**, **Fourth Ideal**",
-                "**Skybreaker, Fourth Ideal**",
-            )
+            n.body
+                .replace(
+                    "**Skybreaker**, **Fourth Ideal**",
+                    "**Skybreaker, Fourth Ideal**",
+                )
+                .replace("*** ***", " ")
+                .replace("** **", " ")
+                .replace("* *", " ")
         })
         .collect();
     let scan = |body: &String| {
@@ -367,15 +388,27 @@ pub fn render(
         let mut text = String::new();
         let mut fenced = false;
         let mut pronunciation = false;
+        let mut sections = Vec::<(usize, &str)>::new();
         for (line, hits) in bodies[i].lines().zip(&matches[i]) {
             if line.starts_with("```") {
                 fenced = !fenced;
+            }
+            if !fenced {
+                let title = line.trim_start_matches('#');
+                let level = line.len() - title.len();
+                if level > 0
+                    && let Some(title) = title.strip_prefix(' ')
+                {
+                    sections.retain(|(depth, _)| *depth < level);
+                    sections.push((level, title));
+                }
             }
             if fenced
                 || line.starts_with("```")
                 || line.starts_with('#')
                 || line.starts_with("> [!")
                 || line.starts_with("- Event: ")
+                || line.starts_with("![[")
             {
                 text += line;
                 text.push('\n');
@@ -391,8 +424,29 @@ pub fn render(
                 if pronunciation && line[..m.start].matches('|').count() == 2 {
                     continue;
                 }
+                // A bracketed alternative in read-aloud text is a placeholder, not a reference.
+                if line[..m.start].rfind("*[").is_some_and(|start| {
+                    !line[start..m.start].contains("]*") && line[m.end..].contains("]*")
+                }) {
+                    continue;
+                }
                 let label = &line[m.clone()];
                 let k = key(label);
+                if k.starts_with("chapter ") {
+                    let tail = line[m.end..].trim_start();
+                    if let Some(book) = tail
+                        .strip_prefix("of ")
+                        .or_else(|| tail.strip_prefix("in "))
+                    {
+                        let book = key(book.trim_start_matches("the ").trim_start_matches('*'));
+                        if terms
+                            .keys()
+                            .any(|title| title != &key(&s.title) && book.starts_with(title))
+                        {
+                            continue;
+                        }
+                    }
+                }
                 let emphasis = line[..m.start]
                     .chars()
                     .rev()
@@ -401,23 +455,34 @@ pub fn render(
                 let path = if let Some(c) = MAP.captures(label) {
                     let v = art
                         .iter()
-                        .find(|a| a.id == c[1])
+                        .filter(|a| a.id == c[1])
+                        .min_by_key(|a| a.who.len())
                         .map(|a| prefix.clone() + &a.path);
                     if v.is_none() && sel[i] {
                         warn.push(format!("{} missing {label}", n.name))
                     }
                     v
                 } else {
-                    let is_ref = line[..m.start].ends_with(['“', '"'])
+                    let quoted = line[..m.start].ends_with(['“', '"'])
+                        && line[m.end..].starts_with(['”', '"']);
+                    let is_ref = quoted
                         || table
                             && &line[..m.start] == "| "
                             && line[m.end..].starts_with(" | ")
                             && n.heads.iter().any(|heading| key(heading) == k)
-                        || emphasis == 1
+                        || emphasis == 1 && line[m.end..].starts_with('*')
                         || k.starts_with("chapter ")
                         || n.kind == "appendix"
                         || line[..m.start].to_lowercase().ends_with("see ");
                     let mut path = targets.get(&k).cloned();
+                    if (line[m.end..].to_ascii_lowercase().starts_with("” handout")
+                        || line[..m.start].to_ascii_lowercase().ends_with("handout “"))
+                        && let Some(options) = local.get(&k)
+                        && let Some((_, dest)) =
+                            options.iter().find(|(j, _)| notes[*j].kind == "handout")
+                    {
+                        path = Some(dest.clone());
+                    }
                     if emphasis == 1
                         && let Some(term) = terms.get(&k)
                     {
@@ -443,6 +508,14 @@ pub fn render(
                         if tail.starts_with("” section at the start of each chapter") {
                             continue;
                         }
+                        let appendix = tail
+                            .trim_start_matches(['”', '"', '*', ',', ' '])
+                            .strip_prefix("in appendix ")
+                            .and_then(|tail| tail.chars().next())
+                            .and_then(|letter| {
+                                s.appendix_titles
+                                    .get(&letter.to_ascii_uppercase().to_string())
+                            });
                         let chapter = chapter_ref
                             .captures(tail)
                             .and_then(|c| c[1].parse::<u32>().ok());
@@ -452,7 +525,30 @@ pub fn render(
                                 chapter.map_or(notes[*j].ch == n.ch, |v| notes[*j].ch == v)
                             })
                             .collect();
-                        if options
+                        let contextual = sections.iter().rev().find_map(|(_, section)| {
+                            let mut aliases =
+                                n.heading_aliases.iter().filter(|(original, _, context)| {
+                                    key(original) == k && context == section
+                                });
+                            let (_, heading, _) = aliases.next()?;
+                            aliases
+                                .next()
+                                .is_none()
+                                .then(|| format!("{prefix}{}#{heading}", n.path))
+                        });
+                        if contextual.is_some() {
+                            path = contextual;
+                        } else if let Some(title) = appendix
+                            && let Some((_, dest)) = options.iter().find(|(j, _)| {
+                                let mut j = *j;
+                                while j > 0 && notes[j].kind != "appendix" {
+                                    j = notes[j].parent;
+                                }
+                                j > 0 && notes[j].name == *title
+                            })
+                        {
+                            path = Some(dest.clone());
+                        } else if options
                             .iter()
                             .filter(|(j, _)| notes[*j].kind == "scene")
                             .count()
@@ -557,11 +653,14 @@ pub fn render(
             }
             text += &line[last..];
             if line.contains("***")
-                && let Some(book) = terms.get("stormlight handbook")
+                && let Some(book) = terms.get(&key(&s.handbook_title))
             {
                 let rendered = special_item
                     .replace_all(&text[line_start..], |c: &regex::Captures| {
                         let label = &c[1];
+                        if label.contains("[[") {
+                            return c[0].to_owned();
+                        }
                         if let Some((base, _)) = label.split_once(" (")
                             && let Some(dest) = s
                                 .rules
@@ -649,7 +748,15 @@ pub fn render(
                 {
                     continue;
                 }
-                if let Some(stat) = actors.get(&key(h)) {
+                if let Some(names) = s.adversary_groups.get(h) {
+                    for name in names {
+                        if let Some(stat) = actors.get(&key(name)) {
+                            content += &format!("- {}\n", link(stat, name));
+                        } else {
+                            warn.push(format!("PDF {} missing statblock {name}", n.start));
+                        }
+                    }
+                } else if let Some(stat) = actors.get(&key(h)) {
                     content += &format!("- {}\n", link(stat, h))
                 } else {
                     warn.push(format!("PDF {} missing statblock {h}", n.start));
@@ -708,7 +815,20 @@ pub fn render(
             if !maps.is_empty() {
                 content += "### Maps\n\n";
                 for path in maps {
-                    content += &format!("![[{prefix}{path}]]\n\n")
+                    content += &format!("![[{prefix}{path}]]\n\n");
+                    if let Some(pdf) = &source_pdf
+                        && let Some(asset) = art
+                            .iter()
+                            .find(|asset| &asset.path == path && asset.kind == "Maps")
+                    {
+                        let pages = asset
+                            .pages
+                            .iter()
+                            .map(|p| format!("[[{pdf}#page={p}|{}]]", p.saturating_sub(s.offset)))
+                            .collect::<Vec<_>>()
+                            .join(", ");
+                        content += &format!("Source map page {pages}\n\n");
+                    }
                 }
             }
             if n.kind == "scene" {
@@ -754,7 +874,12 @@ pub fn render(
                     a.path,
                     a.pages
                         .iter()
-                        .map(|p| p.saturating_sub(s.offset).to_string())
+                        .map(|p| {
+                            let printed = p.saturating_sub(s.offset).to_string();
+                            source_pdf.as_ref().map_or(printed.clone(), |path| {
+                                format!("[[{path}#page={p}|{printed}]]")
+                            })
+                        })
                         .collect::<Vec<_>>()
                         .join(", ")
                 );

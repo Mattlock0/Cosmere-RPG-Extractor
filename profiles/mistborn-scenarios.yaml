@@ -1,0 +1,89 @@
+extends: cosmere
+title: Mistborn Scenarios
+setting: Mistborn
+handbook_title: Mistborn Handbook
+handbook_items:
+  hemalurgic spike: 291
+  bead of atium: 270
+  concussion grenade: 265
+  feruchemical medallions: 296
+expected_pages: 30
+start: 4
+end: 29
+collection: true
+text_only_pages: [18]
+line_corrections:
+  26:
+    A: 'A '
+  10:
+    A: 'A '
+    A Weekend With lord Lomax: A Weekend with Lord Lomax
+table_regions:
+  5:
+    - {bounds: [50,480,570,750], columns: [105,158,182,201,257]}
+map_objects:
+  8:
+    67: ['1', House of Rite]
+  16:
+    157: ['2', Vestin]
+  20:
+    199: ['3', Malwish Airship]
+map_regions:
+  8: [0,0,612,410]
+  16: [0,0,612,332]
+  20: [0,0,612,320]
+full_width_footers:
+  5: 470
+  24: 485
+event_tracks:
+  16: {bounds: [50,460,305,465], name: Thin Air, slot: Complication, count: 4}
+bottom_charts:
+  24:
+    top: 500
+    nodes:
+      - [180,500,400,545] # Opening
+      - [40,550,210,640] # Gretchen
+      - [220,550,395,640] # Jerrobe
+      - [400,550,590,640] # Whitby
+      - [40,645,210,720] # Bumping Burner
+      - [220,645,395,720] # Lazy Testing
+      - [400,645,590,720] # False Flask
+      - [40,725,210,775] # Failure
+      - [220,725,395,775] # Success
+    edges: [[0,1],[0,2],[0,3],[1,3],[1,4],[1,5],[1,7],[2,1],[2,8],[3,1],[3,2],[3,5],[3,7],[4,8],[5,6],[6,8]]
+corrections:
+  20:
+    '***Feruchemical medallions.***': '***Feruchemical medallions***.'
+preserve_line_hyphens: true
+illustrations:
+  6:
+    3296: [Auntie Janna, '']
+  8:
+    71: [Ramed, '']
+  10:
+    3249: [Lord Lomax, '']
+  12:
+    121: [Clauth Elariel at the Party, '']
+  13:
+    130: [Clauth Elariel, '']
+  15:
+    150: [Inquisitor Kraina, '']
+  18:
+    3164: [Callexander Hasting, '']
+  19:
+    190: [Airship, '']
+  20:
+    203: [Colt, '']
+  22:
+    3109: [Metal Poisoning, '']
+  23:
+    232: [Atherton, '']
+    236: [Gretchen, '']
+    240: [Whitby, '']
+    244: [Jerrobe, '']
+  26:
+    3056: [K.T. Quiven, '']
+    3052: [Trustwarren, '']
+  28:
+    423: [Ambushed by Ghosts, '']
+    427: [JolDus, '']

@@ -67,8 +67,8 @@ fn wide_table(lines: &mut Vec<Line>, boundaries: &[f64]) {
         let mut start = 0;
         let mut add = |col: usize, part: &str| {
             let part = normalize(part)
-                .replace("#COMPLICATION# | ", "#COMPLICATION# ")
-                .replace("#OPPORTUNITY# | ", "#OPPORTUNITY# ");
+                .replace("#COMPLICATION# |", "#COMPLICATION#")
+                .replace("#OPPORTUNITY# |", "#OPPORTUNITY#");
             let cell = &mut cells[col];
             if !cell.is_empty() && !cell.ends_with('-') {
                 cell.push(' ');
@@ -159,6 +159,26 @@ pub fn prepare(
     if let Some(regions) = s.table_regions.get(&p) {
         for region in regions {
             let [left, top, right, bottom] = region.bounds;
+            // Era badges may be split into separate glyph runs above a table baseline.
+            for line in lines.iter_mut().filter(|line| {
+                (left..=right).contains(&line.x)
+                    && (top..=bottom).contains(&line.y)
+                    && line.size == 9.5
+            }) {
+                match line.text.trim() {
+                    "ra 1" => {
+                        line.text = "Era 1".into();
+                        line.size = 8.5;
+                    }
+                    "ra 2" => {
+                        line.text = "Era 2".into();
+                        line.size = 8.5;
+                    }
+                    "e" => line.text.clear(),
+                    _ => {}
+                }
+            }
+            lines.retain(|line| !line.text.is_empty());
             let (mut table, rest) = lines.drain(..).partition::<Vec<_>, _>(|l| {
                 l.size == 8.5 && (left..=right).contains(&l.x) && (top..=bottom).contains(&l.y)
             });
@@ -253,12 +273,19 @@ pub fn prepare(
                 && s.minor.contains(&p)
                 && l.fonts.iter().any(|(_, f)| f.contains("Italic")))
             && !l.fonts.is_empty()
-            && p != s.items
+            && !s.is_item_page(p)
             && !(s.adversaries.len() == 2 && (s.adversaries[0]..=s.adversaries[1]).contains(&p))
         {
             l.text = styled(l);
         }
         l.text = normalize(&l.text);
+        if let Some(replacement) = s
+            .line_corrections
+            .get(&p)
+            .and_then(|fixes| fixes.get(&l.text))
+        {
+            l.text = replacement.clone();
+        }
         if let Some(fixes) = s.corrections.get(&p) {
             for (k, v) in fixes {
                 l.text = l.text.replace(k, v)
@@ -355,7 +382,7 @@ pub fn merge_lines(lines: &mut Vec<Line>, full: bool) -> Vec<Line> {
                 continue;
             }
             if last.size == l.size
-                && matches!(l.size, 11. | 12. | 13.5 | 16. | 18.)
+                && matches!(l.size, 11. | 12. | 13. | 13.5 | 16. | 18.)
                 && (l.y - last.y).abs() < l.size + 4.
                 && (l.x - last.x).abs() < 12.
             {

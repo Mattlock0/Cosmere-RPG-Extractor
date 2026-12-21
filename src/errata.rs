@@ -246,7 +246,7 @@ pub fn adversary(source: &str, b: &mut Beast) {
                 }
             }
             "Husked One" => {
-                for skill in &mut b.surge_skills {
+                for skill in &mut b.invested_skills {
                     patch(&mut skill.name, &[("Transformation", "Transportation")]);
                 }
             }

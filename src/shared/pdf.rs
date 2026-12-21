@@ -387,6 +387,34 @@ fn collect_fonts<'a>(
     }
 }
 
+// pdf-extract treats image XObjects as Form content streams. Remove raster
+// payloads only in the text pass, preserving byte offsets and the artwork source.
+pub fn text_copy(pdf: &Pdf, pages: &[u32]) -> anyhow::Result<Option<Pdf>> {
+    if pages.is_empty() {
+        return Ok(None);
+    }
+    let source = pdf.data().as_ref().as_ref();
+    let mut copy = source.to_vec();
+    for &page in pages {
+        anyhow::ensure!(
+            (1..=pdf.pages().len()).contains(&(page as usize)),
+            "Invalid text-only page {page}"
+        );
+        for image in crate::modules::assets(pdf, page) {
+            let bytes = image.raw_data();
+            let start = (bytes.as_ptr() as usize).wrapping_sub(source.as_ptr() as usize);
+            anyhow::ensure!(
+                start <= source.len() && bytes.len() <= source.len() - start,
+                "Image outside PDF on page {page}"
+            );
+            copy[start..start + bytes.len()].fill(b' ');
+        }
+    }
+    Pdf::new(Arc::new(copy))
+        .map(Some)
+        .map_err(|e| anyhow::anyhow!("Text PDF: {e:?}"))
+}
+
 pub fn lines(pdf: &Pdf, n: u32) -> Result<Vec<crate::modules::Line>, OutputError> {
     positioned(pdf, n, None)
 }

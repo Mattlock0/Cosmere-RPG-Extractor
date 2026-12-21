@@ -20,6 +20,16 @@ modules:
     out_dir: output/Stormlight/Modules
     statblocks_dir: output/Stormlight/Adversaries
     statblocks: [advanced-adversaries, stonewalkers, stormlight-handbook, stormlight-worldguide]
+  - pdf: copyrighted/Mistborn Legacy.pdf
+    profile: mistborn-legacy
+    out_dir: output/Mistborn/Modules
+    statblocks_dir: output/Mistborn/Adversaries
+    statblocks: [mistborn-legacy, mistborn-handbook, mistborn-worldguide]
+  - pdf: copyrighted/Mistborn Scenarios.pdf
+    profile: mistborn-scenarios
+    out_dir: output/Mistborn/Modules
+    statblocks_dir: output/Mistborn/Adversaries
+    statblocks: [mistborn-legacy, mistborn-handbook, mistborn-worldguide]
 
 statblocks:
   - pdf: copyrighted/Advanced Adversaries.pdf

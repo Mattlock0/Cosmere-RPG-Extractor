@@ -1,0 +1,373 @@
+extends: cosmere
+title: Mistborn Legacy
+setting: Mistborn
+handbook_title: Mistborn Handbook
+handbook_items:
+  hemalurgic spike: 291
+  hemalurgic spikes: 291
+  aluminum-lined hat: 296
+  aluminum ammunition: 259
+  fine clothing: 271
+  bead of atium: 270
+  concussion grenades: 265
+  weak antiseptic: 271
+  wooden staffs: 261
+  wooden shields: 262
+  leather armor: 268
+  true body: 297
+  anesthetic: 270
+  effectual poison: 274
+  tonic: 274
+  wooden halfplate: 268
+  wooden half-plate: 268
+  musical instrument: 273
+  hunting rifles: 265
+  carbine: 265
+  rotary gun: 267
+  revolvers: 265
+  boot pistol: 265
+  alcohol: 270
+  allomantic grenade: 295
+  shotgun: 265
+  dynamite: 266
+  breakaway clothing: 271
+expected_pages: 270
+offset: 3
+start: 5
+end: 267
+adversaries: [192,242]
+item_pages: [243,244,245]
+characters: [15,16,17,18]
+minor: [19,20,21]
+tables: [19,20]
+table_columns:
+  19: [130,225,255,300]
+  20: [130,225,255,300]
+map_pages: [85,109,121,182]
+headings:
+  Adversaries: appendix
+  Items: appendix
+  Eternity Spike: item
+  Handouts: appendix
+  Downtime: appendix
+  The Guardians: appendix
+  Acknowledgments: appendix
+  Flamethrower: item
+  'Founder’s Key': item
+  Gas Mask: item
+  Landmine: item
+  Midnight Mistcloak: item
+  National Archives Badge: item
+  Phonograph: item
+  Raven Mask: item
+  Raven Whistle: item
+  Robe of Silenced Steel: item
+  Unity Medal: item
+maps:
+  '1.1': [Secret Crucible Locations]
+  '1.2': [Secret Crucible Locations]
+  '1.3': [Escaping Urteau]
+  '4.1': [Final Preparations]
+  '4.2': [Building the Vault]
+  '4.3': [Confrontation]
+  '5.1': [High Society Heist]
+  '7.1': [Tricks on the Tracks]
+  '9.1': [Race Against Eternity]
+  '9.2': [Freedom for Fools]
+  '2.1': [A Silken Snare]
+  '3.1': [Demonstration Day]
+  '3.2': [Duvall’s Domain]
+  '5.2': [Red Tape and Risk]
+  '5.3': [Hot Pursuit]
+  '6.1': [A Ticking Clock]
+  '6.2': [University of Elendel Locations, Preparing for the Trials]
+  '6.3': [The Midnight Trials, Induction]
+  '7.2': [Exploring Weathering]
+  '7.3': [This Town Ain’t Big Enough]
+  '8.1': [A Fashionable Infiltration, Auction Action, An Emerald Ending, A Train to Catch]
+  Luthadel: [Downtime in Luthadel]
+  Elendel: [Downtime in Elendel]
+aliases:
+  'Professor Azmine Wilko': Azmine Wilko
+  'Elanda “The Anvil” Wilko': The Anvil
+  'Engeanthe “Enge” Elariel': Enge
+  landmines: Landmine
+
+appendix_titles:
+  A: Adversaries
+  B: Items
+  C: Eternity Spike
+  D: Handouts
+  E: Downtime
+  F: The Guardians
+adversary_groups:
+  Buvidas Twins: [Caridus Buvidas, Silla Buvidas]
+  Conrad Employees: [Conrad Operative, Conrad Elite Operative, Conrad Engineer, Conrad Tineye Informant]
+  Hazekiller: [Hazekiller, Hazekiller Elite]
+  Mistborn: [Mistborn Assassin]
+  Society Member: [Society Initiate, Society Pledge]
+map_regions:
+  32: [0, 0, 612, 361]
+  33: [0, 0, 612, 361]
+  44: [0, 335, 612, 792]
+  58: [315, 371, 612, 792]
+  72: [0, 0, 612, 491]
+  74: [0, 0, 612, 401]
+  80: [0, 362, 612, 792]
+  85: [0, 0, 612, 792]
+  87: [0, 294, 612, 792]
+  104: [315, 0, 612, 402]
+  109: [0, 0, 612, 792]
+  112: [0, 393, 612, 792]
+  116: [0, 406, 310, 720]
+  121: [0, 0, 612, 792]
+  131: [0, 0, 310, 792]
+  139: [0, 0, 612, 274]
+  140: [0, 0, 612, 274]
+  144: [0, 0, 612, 432]
+  153: [0, 0, 612, 412]
+  172: [0, 372, 612, 792]
+  182: [0, 0, 612, 792]
+  188: [0, 0, 612, 399]
+  260: [0, 0, 612, 455]
+  264: [0, 350, 612, 792]
+map_objects:
+  32: {889: ['1.1', 'Velstane’s']}
+  33: {1055: ['1.2', 'The Secret Crucible, Lower Levels']}
+  44:
+    1298: ['1.3', Canal Checkpoint]
+    1286: ['1.3', Canal Boat Interior]
+  58: {1921: ['2.1', Seeris Manor Hedge Maze]}
+  72: {2250: ['3.1', Outside Kandor Construction]}
+  74: {2316: ['3.2', 'Duvall’s Library and Laboratory']}
+  80: {2491: ['4.1', 'Venture’s Military Camp']}
+  85: {2658: ['4.2', Eternity Vault]}
+  87: {2717: ['4.3', Confrontation at the Docks]}
+  104: {3479: ['5.1', Gallery Map]}
+  109: {3698: ['5.2', National Archives Lower Level]}
+  112: {3775: ['5.3', Beldre Square]}
+  116: {3838: ['6.1', Crew Hideout]}
+  121: {4019: ['6.2', University of Elendel Campus Map]}
+  131: {4480: ['6.3', University Tunnels]}
+  139: {4672: ['7.1', The Train to Weathering - Freight and Dining]}
+  140: {4702: ['7.1', The Train to Weathering - Passenger and Caboose]}
+  144: {4941: ['7.2', Weathering]}
+  153: {5250: ['7.3', Feltrel Shootout]}
+  172: {6161: ['8.1', Tekiel Tower]}
+  182: {6480: ['9.1', The Vault Cavern]}
+  188: {6792: ['9.2', Old Luthadel Ruins]}
+  260: {9956: [Luthadel, Era 1 Downtime Locations]}
+  264: {10148: [Elendel, Era 2 Downtime Locations]}
+handout_objects:
+  249: {9378: Eternity Vault Map}
+  255:
+    9577: National Archives Heist Map
+    9573: National Archives Badge
+  258: {9806: University of Elendel Campus Map}
+source_page_notes:
+  246: [Enge Letter, Vadilek Letter 1, Vadilek Letter 2]
+  247: ['Vadilek’s Journal', Letter to Idren]
+  248: [Ball Invitation]
+  249: [Eternity Vault Map]
+  250: [Vault Traps]
+  251: ['NeBaal’s Letter']
+  252: [My Legacy]
+  253: [The Elendel Daily]
+  254: [The Elendel Daily]
+  255: [National Archives Heist Map, National Archives Badge]
+  256: ['Wilko’s Note']
+  257: [Midnight Trials Bid Letter]
+  258: [University of Elendel Campus Map]
+images:
+  86: skip
+  198: skip
+  204: skip
+  205: skip
+  208: skip
+  209: skip
+  212: skip
+  214: skip
+  219: skip
+  221: skip
+  223: skip
+  224: skip
+  226: skip
+  228: skip
+  231: skip
+  234: skip
+  238: skip
+  242: skip
+illustrations:
+  15:
+    271: [Delina Tekiel, Delina Tekiel]
+    267: ['Engeanthe “Enge” Elariel', 'Engeanthe “Enge” Elariel']
+  16:
+    338: [NeBaal, NeBaal]
+  17:
+    10408: [Bayron Conrad, Bayron Conrad]
+    10404: [Kwylliam Elariel, Kwylliam Elariel]
+  18:
+    10411: [Lysarra Tekiel, Lysarra Tekiel]
+    462: [Professor Azmine Wilko, Professor Azmine Wilko]
+  192:
+    7091: ["Murn - Full Illustration", "Murn"]
+  193:
+    7155: ["Anastas Elariel - Full Illustration", "Anastas Elariel"]
+  194:
+    7196: ["The Anvil - Full Illustration", "The Anvil"]
+  195:
+    10617: ["Ashweather Cett - Full Illustration", "Ashweather Cett"]
+  196:
+    7281: ["Professor Azmine Wilko - Full Illustration", "Professor Azmine Wilko"]
+  197:
+    7344: ["Bayron Conrad - Full Illustration", "Bayron Conrad"]
+  199:
+    7404: ["Bezryl - Full Illustration", "Bezryl"]
+  200:
+    7455: ["Bodyguard", "Bodyguard"]
+  201:
+    7530: ["Caridus Buvidas - Full Illustration", "Caridus Buvidas"]
+  202:
+    7588: ["Silla Buvidas - Full Illustration", "Silla Buvidas"]
+  203:
+    7616: ["Captain Eliane Vorn - Full Illustration", "Captain Eliane Vorn"]
+  206:
+    7736: ["Con Artist", "Con Artist"]
+  207:
+    7785: ["Conrad Operative", "Conrad Operative"]
+  210:
+    7867: ["Constable", "Constable"]
+  211:
+    7915: ["Delina Tekiel - Full Illustration", "Delina Tekiel"]
+  213:
+    7954: ["Duvall Haught - Full Illustration", "Duvall Haught"]
+  215:
+    8066: ["Enforcer", "Enforcer"]
+  216:
+    8090: ["Freedom Fighter", "Freedom Fighter"]
+  217:
+    8133: ["Garrisoner", "Garrisoner"]
+  218:
+    8146: ["Guiverre Seeris - Full Illustration", "Guiverre Seeris"]
+  220:
+    8196: ["Hazekiller Elite", "Hazekiller Elite"]
+  222:
+    8338: ["Hemalurgic Beast", "Hemalurgic Beast"]
+    8353: ["Hemalurgic Beast - Alternate", "Hemalurgic Beast - Alternate"]
+  225:
+    8376: ["Instigator", "Instigator"]
+  227:
+    8436: ["Kwylliam Elariel - Full Illustration", "Kwylliam Elariel"]
+  229:
+    8477: ["Lawkeeper", "Lawkeeper"]
+  230:
+    8531: ["Lysarra Tekiel - Full Illustration", "Lysarra Tekiel"]
+  232:
+    8589: ["Kandor - Full Illustration", "Kandor"]
+  233:
+    8617: ["Zane - Full Illustration", "Zane"]
+  235:
+    8684: ["Mistwraith", "Mistwraith"]
+  236:
+    8731: ["NeBaal - Full Illustration", "NeBaal"]
+  237:
+    8782: ["Teddy - Full Illustration", "Teddy"]
+  239:
+    8861: ["Rebel", "Rebel"]
+  240:
+    8895: ["Socialite", "Socialite"]
+  241:
+    8975: ["Society Pledge", "Society Pledge"]
+  244:
+    9082: ["Midnight Mistcloak", "Midnight Mistcloak"]
+    9087: ["Phonograph", "Phonograph"]
+    9091: ["Unity Medal", "Unity Medal"]
+    9095: ["Raven Mask", "Raven Mask"]
+  245:
+    9144: ["Eternity Spike", "Eternity Spike"]
+heading_eras:
+  Downtime in Luthadel: 1
+  Downtime in Elendel: 2
+  Delina Tekiel: 1
+  'Engeanthe “Enge” Elariel': 1
+  Bayron Conrad: 2
+  Kwylliam Elariel: 2
+  Lysarra Tekiel: 2
+  Professor Azmine Wilko: 2
+  Flamethrower: 2
+  Gas Mask: 2
+  Landmine: 2
+  National Archives Badge: 2
+  Phonograph: 2
+event_tracks:
+  51: {bounds: [310,150,570,325], name: Rising Reputations, slot: Opportunity, count: 5}
+  107: {bounds: [310,135,570,310], name: Archives Lockdown, slot: Complication, count: 4}
+  124: {bounds: [310,135,570,310], name: Midnight Approaches, slot: Complication, count: 6}
+  169: {bounds: [310,50,570,230], name: Dominate the Auction, slot: Opportunity, count: 4}
+  184: {bounds: [310,185,570,365], name: Ascension, slot: Complication, count: 8}
+  188: {bounds: [310,410,570,575], name: Disrupt the Latticework, slot: Opportunity, count: 4}
+line_corrections:
+  243:
+    'discretion). You can spend': 'discretion). You can spend #OPPORTUNITY#'
+    '#OPPORTUNITY#': ''
+  188:
+    'E : D': 'Event: Disrupt the'
+    'L': Latticework
+    'P E': Progressing the Event
+    'T E': Triggering the Event
+  189:
+    '↩Gilded Trio Tactics': Gilded Trio Tactics
+corrections:
+  188:
+    'slots are lled': 'slots are filled'
+    'bene t from': 'benefit from'
+table_regions:
+  5:
+    - {bounds: [315, 160, 570, 331], columns: [475,515]}
+  21:
+    - {bounds: [55, 55, 570, 225], columns: [130,225,255,300]}
+    - {bounds: [55, 320, 570, 740], columns: [122,230,295,405,469]}
+  23:
+    - {bounds: [55, 75, 310, 263], columns: [108,260]}
+  45:
+    - {bounds: [318, 460, 570, 625], columns: [354,414,514]}
+  49:
+    - {bounds: [55, 75, 310, 438], columns: [113]}
+  50:
+    - {bounds: [55, 550, 310, 740], columns: [129]}
+    - {bounds: [315, 45, 570, 222], columns: [390]}
+  54:
+    - {bounds: [55, 340, 310, 483], columns: [105]}
+  76:
+    - {bounds: [318, 168, 570, 236], columns: [361,433,481]}
+  83:
+    - {bounds: [315, 185, 570, 241], columns: [489]}
+  100:
+    - {bounds: [55, 320, 310, 403], columns: [105]}
+  112:
+    - {bounds: [318, 165, 570, 237], columns: [372,438]}
+  118:
+    - {bounds: [55, 392, 310, 603], columns: [117]}
+  127:
+    - {bounds: [55, 415, 570, 730], columns: [84,182,318]}
+  130:
+    - {bounds: [55, 75, 570, 286], columns: [273,455]}
+  140:
+    - {bounds: [318, 308, 570, 575], columns: [342]}
+  181:
+    - {bounds: [55, 267, 310, 407], columns: [93]}
+  184:
+    - {bounds: [55, 74, 310, 505], columns: [114,146]}
+  186:
+    - {bounds: [55, 124, 310, 228], columns: [216]}
+  187:
+    - {bounds: [55, 307, 310, 374], columns: [145,238]}
+  259:
+    - {bounds: [318, 294, 570, 366], columns: [354,462]}
+  262:
+    - {bounds: [55, 530, 310, 586], columns: [93,213]}
+  265:
+    - {bounds: [318, 595, 570, 666], columns: [354,450]}
+  266:
+    - {bounds: [55, 236, 310, 740], columns: [93,189]}
+    - {bounds: [318, 275, 570, 347], columns: [354]}

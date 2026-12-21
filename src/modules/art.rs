@@ -110,7 +110,9 @@ pub fn export(
         imgs.sort_by_key(|a| format!("{:?}", a.obj_id()));
         imgs.dedup_by_key(|a| a.obj_id());
         let pinned = s.illustrations.get(p);
-        if pinned.is_none() {
+        let maps = s.map_objects.get(p);
+        let handouts = s.handout_objects.get(p);
+        if pinned.is_none() && maps.is_none() && handouts.is_none() {
             imgs.retain(|a| {
                 let (w, h) = dims(a);
                 w > 100 && h > 100 && catalog.freq[&format!("{:?}", a.obj_id())] < 4
@@ -123,6 +125,27 @@ pub fn export(
         let mut picks = vec![];
         // Equipment plates have several independent figures, often narrower
         // than 100px. Never substitute a background for a missing figure.
+        if let Some(figures) = maps {
+            for (&object, [id, name]) in figures {
+                let obj = hayro_syntax::object::ObjectIdentifier::new(object, 0);
+                if let Some(i) = imgs.iter().position(|img| img.obj_id() == obj) {
+                    picks.push(("Maps", id.clone(), format!("Map {id} - {name}"), i));
+                } else {
+                    warnings.push(format!(
+                        "PDF {p}: missing native map {id} {name} ({object})"
+                    ));
+                }
+            }
+        } else if let Some(figures) = handouts {
+            for (&object, name) in figures {
+                let obj = hayro_syntax::object::ObjectIdentifier::new(object, 0);
+                if let Some(i) = imgs.iter().position(|img| img.obj_id() == obj) {
+                    picks.push(("Handouts", name.clone(), name.clone(), i));
+                } else {
+                    warnings.push(format!("PDF {p}: missing native handout {name} ({object})"));
+                }
+            }
+        }
         if let Some(figures) = pinned {
             for (&object, [name, target]) in figures {
                 let id = hayro_syntax::object::ObjectIdentifier::new(object, 0);
@@ -132,6 +155,8 @@ pub fn export(
                     warnings.push(format!("PDF {p}: missing illustration {name} ({object})"));
                 }
             }
+        } else if maps.is_some() || handouts.is_some() {
+            // Explicit objects replace automatic selection.
         } else if let Some((id, name)) = cap
             .as_ref()
             .map(|c| (c[1].replace(' ', ""), c[2].to_owned()))
@@ -182,9 +207,11 @@ pub fn export(
                     0,
                 ))
             }
-        } else if lines
-            .iter()
-            .any(|l| l.text.to_lowercase().starts_with("handout "))
+        } else if !s.images.contains_key(p)
+            && !s.source_page_notes.contains_key(p)
+            && lines
+                .iter()
+                .any(|l| l.text.to_lowercase().starts_with("handout "))
         {
             picks.push(("Handouts", String::new(), format!("Handout {p:03}"), 0))
         }
@@ -201,7 +228,9 @@ pub fn export(
                         |v| v.contains(&n.name),
                     )
                 } else {
-                    kind == "Illustrations" && n.kind == "character" && n.name.starts_with(&name)
+                    matches!(kind, "Illustrations" | "Handouts")
+                        && matches!(n.kind, "character" | "item" | "handout")
+                        && (n.name.starts_with(&name) || !id.is_empty() && n.name == id)
                 };
                 if hit {
                     referenced = true;
@@ -221,7 +250,7 @@ pub fn export(
                 warnings.push(format!("PDF {p} no native image for {name}"));
                 continue;
             };
-            let mask = if kind == "Illustrations" {
+            let mask = if matches!(kind, "Illustrations" | "Handouts") {
                 img.dict().get::<Stream>(b"SMask".as_slice())
             } else {
                 None
@@ -260,11 +289,11 @@ pub fn export(
                 seen.insert(key, result.len());
                 path
             };
-            if kind == "Illustrations" {
-                for n in notes
-                    .iter_mut()
-                    .filter(|n| n.kind == "character" && n.name.starts_with(&name))
-                {
+            if matches!(kind, "Illustrations" | "Handouts") {
+                for n in notes.iter_mut().filter(|n| {
+                    matches!(n.kind, "character" | "item" | "handout")
+                        && (n.name.starts_with(&name) || !id.is_empty() && n.name == id)
+                }) {
                     n.pics.push(path.clone())
                 }
             }
