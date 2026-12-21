@@ -200,6 +200,81 @@ fn synthetic_pipeline() {
             .contains("Guidance.")
     );
 }
+// Small synthetic sourcebooks use the real presets' page ranges.
+fn adversary_pdf(path: &Path, pages: u32, stat_page: u32, focus: u32, unique: &str) {
+    let stats = format!(
+        "BT /F 10 Tf 55 720 Td (Scout) Tj 0 -14 Td (Tier 1 Rival - Medium Humanoid) Tj 0 -14 Td (Physical Cognitive Spiritual) Tj 0 -14 Td (str def spd int def wil awa def pre) Tj 0 -14 Td (1 14 3 0 11 1 3 16 3) Tj 0 -14 Td (Health: 18 \\(14-22\\) Focus: {focus} Investiture: 0) Tj 0 -14 Td (Movement: 30 ft.) Tj 0 -14 Td (Senses: 20 ft. \\(sight\\)) Tj ET"
+    );
+    let unique_stats = stats.replace("(Scout)", &format!("({unique})"));
+    let kids = (7..7 + pages)
+        .map(|n| format!("{n} 0 R"))
+        .collect::<Vec<_>>()
+        .join(" ");
+    let mut objects = vec![
+        "<< /Type /Catalog /Pages 2 0 R >>".to_owned(),
+        format!("<< /Type /Pages /Count {pages} /Kids [{kids}] >>"),
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>".to_owned(),
+        "<< /Length 0 >>\nstream\n\nendstream".to_owned(),
+        format!("<< /Length {} >>\nstream\n{stats}\nendstream", stats.len()),
+        format!(
+            "<< /Length {} >>\nstream\n{unique_stats}\nendstream",
+            unique_stats.len()
+        ),
+    ];
+    for page in 1..=pages {
+        let content = match page {
+            p if p == stat_page => 5,
+            p if p == stat_page + 1 => 6,
+            _ => 4,
+        };
+        objects.push(format!("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F 3 0 R >> >> /Contents {content} 0 R >>"));
+    }
+    let mut pdf = b"%PDF-1.4\n".to_vec();
+    let mut xref = format!("xref\n0 {}\n0000000000 65535 f \n", objects.len() + 1);
+    for (i, object) in objects.iter().enumerate() {
+        xref += &format!("{:010} 00000 n \n", pdf.len());
+        pdf.extend(format!("{} 0 obj\n{object}\nendobj\n", i + 1).bytes());
+    }
+    let offset = pdf.len();
+    pdf.extend(
+        format!(
+            "{xref}trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{offset}\n%%EOF\n",
+            objects.len() + 1
+        )
+        .bytes(),
+    );
+    fs::write(path, pdf).unwrap();
+}
+
+#[test]
+fn combined_adversaries_prefer_world_guide() {
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("target")
+        .join(format!("combined-fixture-{}", std::process::id()));
+    let sources = dir.join("copyrighted");
+    fs::create_dir_all(&sources).unwrap();
+    adversary_pdf(&sources.join("Stonewalkers.pdf"), 173, 136, 2, "Guard");
+    adversary_pdf(
+        &sources.join("Stormlight World Guide.pdf"),
+        269,
+        191,
+        5,
+        "Hunter",
+    );
+    let result = run(&["extract", "--all"], &dir);
+    assert!(result.status.success(), "{result:?}");
+    let shared = dir.join("output/Common/Adversaries");
+    let scout = fs::read_to_string(shared.join("Scout.md")).unwrap();
+    assert!(scout.contains("focus: 5"), "{scout}");
+    assert!(shared.join("Guard.md").is_file());
+    assert!(shared.join("Hunter.md").is_file());
+    assert_eq!(fs::read_dir(&shared).unwrap().count(), 3);
+    assert!(
+        !dir.join("output/modules/Stonewalkers/Adversaries/Scout.md")
+            .exists()
+    );
+}
+
 #[test]
 fn overrides() {
     let file = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("target/override.yaml");

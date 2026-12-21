@@ -302,7 +302,7 @@ fn combined(strict: bool, registry: bool) -> Result<()> {
             count += 1;
         }
     }
-    let stats_dir = PathBuf::from("output/Common/Adversaries");
+    let stats_dir = PathBuf::from("output/Stormlight/Adversaries");
     let mut sources = files
         .into_iter()
         .filter(|file| {
