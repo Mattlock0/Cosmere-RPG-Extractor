@@ -677,7 +677,7 @@ fn local_handbook_boundaries() -> Result<()> {
     assert_eq!(entries("item").filter(|n| n.basic).count(), 41);
     let glossary = glossary::Glossary::new(&notes);
     let rendered: Vec<_> = entries("term")
-        .map(|term| glossary.render(term, &|_| "NOTE".into(), &notes, "test.pdf", &s))
+        .map(|term| glossary.render(term, &|_| "NOTE".into(), &notes, "copyrighted/test.pdf", &s))
         .collect();
     let entry = |name: &str| &rendered[entries("term").position(|n| n.title == name).unwrap()];
     assert!(entry("title").starts_with("NOTE"));

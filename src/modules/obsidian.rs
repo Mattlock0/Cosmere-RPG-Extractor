@@ -25,8 +25,7 @@ fn gather(p: &Path, base: &Path, index: &mut Index) -> Result<()> {
         } else if path.extension().is_some_and(|x| x == "md") {
             let k = key(&path.file_stem().unwrap().to_string_lossy());
             let v = path
-                .strip_prefix(base)
-                .unwrap_or(&path)
+                .strip_prefix(base)?
                 .with_extension("")
                 .to_string_lossy()
                 .replace('\\', "/");
@@ -162,17 +161,18 @@ pub fn render(
         .obsidian
         .vault_root
         .as_deref()
-        .unwrap_or(Path::new("."))
+        .unwrap_or(&crate::sources::Sources::defaults().vault_root)
         .canonicalize()?;
     let dir = out.canonicalize()?;
     let prefix = dir
-        .strip_prefix(&vault)
-        .ok()
-        .filter(|_| s.obsidian.vault_root.is_some())
-        .map(|v| v.to_string_lossy().replace('\\', "/"))
-        .filter(|v| !v.is_empty())
-        .map(|v| v + "/")
-        .unwrap_or_default();
+        .strip_prefix(&vault)?
+        .to_string_lossy()
+        .replace('\\', "/");
+    let prefix = if prefix.is_empty() {
+        prefix
+    } else {
+        prefix + "/"
+    };
     let mut stats = Index::new();
     let mut ext = Index::new();
     let mut items = Index::new();
@@ -181,11 +181,7 @@ pub fn render(
             let p = p.canonicalize()?;
             gather(
                 &p,
-                if p.starts_with(&vault) {
-                    &vault
-                } else {
-                    p.parent().unwrap_or(&p)
-                },
+                &vault,
                 match k.as_str() {
                     "adversaries" => &mut stats,
                     "items" => &mut items,
@@ -210,13 +206,20 @@ pub fn render(
         .collect();
     let mut targets = ext;
     let mut terms = Index::new();
-    if let Ok(books) = fs::read_dir("copyrighted") {
+    if let Ok(books) = fs::read_dir(vault.join(s.obsidian.pdf_dir())) {
         for entry in books.flatten() {
             let file = entry.path();
-            if file.extension().is_some_and(|ext| ext == "pdf") {
+            if file
+                .extension()
+                .is_some_and(|ext| ext.eq_ignore_ascii_case("pdf"))
+            {
                 terms.insert(
                     key(&file.file_stem().unwrap().to_string_lossy()),
-                    format!("copyrighted/{}", entry.file_name().to_string_lossy()),
+                    s.obsidian
+                        .pdf_dir()
+                        .join(entry.file_name())
+                        .to_string_lossy()
+                        .replace('\\', "/"),
                 );
             }
         }

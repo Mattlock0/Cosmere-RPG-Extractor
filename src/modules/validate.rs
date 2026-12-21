@@ -44,7 +44,6 @@ pub fn validate(root: &Path, vault: &Path) -> Result<Vec<String>> {
                 errors.push(format!("{} invalid target {name}", file.display()));
                 continue;
             }
-            let local = root.parent().unwrap_or(root);
             let mut path = file.clone();
             if !name.is_empty() {
                 let dest = if image || name.ends_with(".pdf") {
@@ -53,10 +52,8 @@ pub fn validate(root: &Path, vault: &Path) -> Result<Vec<String>> {
                     format!("{name}.md")
                 };
                 let Some(p) = resolved.entry(dest.clone()).or_insert_with(|| {
-                    [vault, local, root, Path::new(".")]
-                        .iter()
-                        .map(|v| v.join(&dest))
-                        .find(|p| p.is_file())
+                    let path = vault.join(&dest);
+                    path.is_file().then_some(path)
                 }) else {
                     errors.push(format!("{} unresolved {t}", file.display()));
                     continue;

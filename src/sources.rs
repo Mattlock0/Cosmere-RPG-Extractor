@@ -1,29 +1,23 @@
-use anyhow::Result;
+use anyhow::{Result, ensure};
 use serde::Deserialize;
 use std::{
     fs,
-    path::{Path, PathBuf},
+    path::{Component, Path, PathBuf},
     sync::OnceLock,
 };
 
 #[derive(Clone, Deserialize)]
-#[serde(default, deny_unknown_fields)]
+#[serde(deny_unknown_fields)]
 pub struct Sources {
     pub vault_root: PathBuf,
+    pub pdf_dir: PathBuf,
+    pub report_dir: Option<PathBuf>,
+    #[serde(default)]
     pub handbooks: Vec<HandbookSource>,
+    #[serde(default)]
     pub modules: Vec<ModuleSource>,
+    #[serde(default)]
     pub statblocks: Vec<StatblockSource>,
-}
-
-impl Default for Sources {
-    fn default() -> Self {
-        Self {
-            vault_root: "output".into(),
-            handbooks: vec![],
-            modules: vec![],
-            statblocks: vec![],
-        }
-    }
 }
 
 #[derive(Clone, Deserialize)]
@@ -31,12 +25,7 @@ impl Default for Sources {
 pub struct HandbookSource {
     pub pdf: PathBuf,
     pub profile: String,
-    #[serde(default = "default_handbooks_dir")]
     pub out_dir: PathBuf,
-}
-
-fn default_handbooks_dir() -> PathBuf {
-    "output/Handbooks".into()
 }
 
 #[derive(Clone, Deserialize)]
@@ -44,15 +33,10 @@ fn default_handbooks_dir() -> PathBuf {
 pub struct ModuleSource {
     pub pdf: PathBuf,
     pub profile: String,
-    #[serde(default = "default_modules_dir")]
     pub out_dir: PathBuf,
     pub statblocks_dir: PathBuf,
     #[serde(default)]
     pub statblocks: Vec<String>,
-}
-
-fn default_modules_dir() -> PathBuf {
-    "output/modules".into()
 }
 
 #[derive(Clone, Deserialize)]
@@ -73,14 +57,31 @@ impl Sources {
     }
 
     pub fn load(path: Option<&Path>) -> Result<Self> {
-        match path.or_else(|| {
+        let sources: Self = match path.or_else(|| {
             Path::new("sources.yaml")
                 .is_file()
                 .then_some(Path::new("sources.yaml"))
         }) {
-            Some(path) => Ok(yaml_serde::from_str(&fs::read_to_string(path)?)?),
-            None => Ok(Self::defaults().clone()),
-        }
+            Some(path) => yaml_serde::from_str(&fs::read_to_string(path)?)?,
+            None => Self::defaults().clone(),
+        };
+        ensure!(
+            !sources.pdf_dir.as_os_str().is_empty()
+                && sources
+                    .pdf_dir
+                    .components()
+                    .all(|component| matches!(component, Component::Normal(_))),
+            "pdf_dir must be a directory relative to vault_root"
+        );
+        Ok(sources)
+    }
+
+    pub fn pdfs(&self) -> impl Iterator<Item = &Path> {
+        self.handbooks
+            .iter()
+            .map(|source| source.pdf.as_path())
+            .chain(self.modules.iter().map(|source| source.pdf.as_path()))
+            .chain(self.statblocks.iter().map(|source| source.pdf.as_path()))
     }
 
     pub fn handbook(&self, pdf: &Path) -> Option<&HandbookSource> {

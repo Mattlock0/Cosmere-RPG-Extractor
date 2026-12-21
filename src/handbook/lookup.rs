@@ -191,10 +191,9 @@ impl Lookup {
     }
     pub fn scan_in(root: &Path, vault: &Path) -> Result<Self> {
         let mut lookup = Self::default();
-        lookup.configure(&crate::modules::config::settings(
-            "stormlight-handbook",
-            None,
-        )?);
+        for source in &crate::sources::Sources::defaults().handbooks {
+            lookup.configure(&crate::modules::config::settings(&source.profile, None)?);
+        }
         if !root.is_dir() {
             return Ok(lookup);
         }

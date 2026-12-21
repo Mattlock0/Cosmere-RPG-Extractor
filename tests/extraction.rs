@@ -72,6 +72,7 @@ fn synthetic_pipeline() {
         "title: Test Manual\nsetting: North\nstart: 1\nend: 1\nchapters: {1: Navigation}\n",
     )
     .unwrap();
+    fs::write(dir.join("sources.yaml"), "vault_root: output\npdf_dir: copyrighted\nreport_dir: diagnostics\nhandbooks:\n  - pdf: copyrighted/Demo.pdf\n    profile: manual.yaml\n    out_dir: output/Handbooks\nmodules:\n  - pdf: copyrighted/Demo.pdf\n    profile: cosmere\n    out_dir: output/modules\n    statblocks_dir: output/adversaries\nstatblocks:\n  - pdf: copyrighted/Demo.pdf\n    profile: custom\n    pages: '1'\n    out_dir: output/statblocks\n").unwrap();
     let manual = run(
         &[
             "handbook",
@@ -295,12 +296,20 @@ fn combined_uses_explicit_source_config() {
         .join(format!("configured-fixture-{}", std::process::id()));
     fs::create_dir_all(dir.join("copyrighted")).unwrap();
     adversary_pdf(&dir.join("copyrighted/Custom.pdf"), 2, 1, 7, "Sentinel");
-    fs::write(dir.join("sources.yaml"), "statblocks:\n  - pdf: copyrighted/Custom.pdf\n    profile: custom\n    pages: 1-2\n    out_dir: output/Custom/Adversaries\n").unwrap();
+    fs::write(dir.join("sources.yaml"), "vault_root: output\npdf_dir: copyrighted\nstatblocks:\n  - pdf: copyrighted/Custom.pdf\n    profile: custom\n    pages: 1-2\n    out_dir: output/Custom/Adversaries\n").unwrap();
     let result = run(&["extract", "--all", "--strict"], &dir);
     assert!(result.status.success(), "{result:?}");
     let scout = fs::read_to_string(dir.join("output/Custom/Adversaries/Scout.md")).unwrap();
     assert!(scout.contains("focus: 7"), "{scout}");
     assert!(dir.join("output/Custom/Adversaries/Sentinel.md").is_file());
+    fs::remove_file(dir.join("output/Custom/Adversaries/Scout.md")).unwrap();
+    assert!(
+        run(&["statblocks", "--pdf", "copyrighted/Custom.pdf"], &dir)
+            .status
+            .success()
+    );
+    assert!(dir.join("output/Custom/Adversaries/Scout.md").is_file());
+    assert!(!dir.join("output/statblocks").exists());
 }
 
 #[test]
@@ -310,10 +319,10 @@ fn configured_book_outputs_share_a_vault_root() {
     fs::copy(dir.join("Demo.pdf"), dir.join("copyrighted/Demo.pdf")).unwrap();
     fs::write(
         dir.join("manual.yaml"),
-        "title: Test Manual\nsetting: North\nstart: 1\nend: 1\nchapters: {1: Navigation}\n",
+        "title: Test Manual\nsetting: North\nstart: 1\nend: 1\nchapters: {1: Navigation}\nsheets: [1]\n",
     )
     .unwrap();
-    fs::write(dir.join("sources.yaml"), "vault_root: vault\nhandbooks:\n  - pdf: copyrighted/Demo.pdf\n    profile: manual.yaml\n    out_dir: vault/North/Handbooks\nmodules:\n  - pdf: copyrighted/Demo.pdf\n    profile: cosmere\n    out_dir: vault/North/Modules\n    statblocks_dir: vault/North/Adversaries\n").unwrap();
+    fs::write(dir.join("sources.yaml"), "vault_root: vault\npdf_dir: Sources/PDFs\nreport_dir: diagnostics\nhandbooks:\n  - pdf: copyrighted/Demo.pdf\n    profile: manual.yaml\n    out_dir: vault/North/Handbooks\nmodules:\n  - pdf: copyrighted/Demo.pdf\n    profile: cosmere\n    out_dir: vault/North/Modules\n    statblocks_dir: vault/North/Adversaries\n").unwrap();
     let result = run(&["extract", "--all", "--registry", "--strict"], &dir);
     assert!(result.status.success(), "{result:?}");
     let vault = dir.join("vault");
@@ -324,8 +333,21 @@ fn configured_book_outputs_share_a_vault_root() {
     let scene = modules.join("Demo/01 - The Crossing/01 - Arrive.md");
     let text = fs::read_to_string(&scene).unwrap();
     assert!(text.contains("![[North/Modules/Demo/Assets/Maps/Map 1 - Camp.png]]"));
-    assert!(vault.join("copyrighted/Demo.pdf").is_file());
+    assert!(manual.contains("![[Sources/PDFs/Demo.pdf#page=1]]"));
+    assert!(vault.join("Sources/PDFs/Demo.pdf").is_file());
+    assert!(!vault.join("copyrighted").exists());
     assert!(!vault.join("North/copyrighted").exists());
+    assert!(dir.join("diagnostics/Test Manual.md").is_file());
+    assert!(dir.join("diagnostics/Demo.md").is_file());
+    assert!(!dir.join("output").exists());
+    assert!(
+        run(
+            &["validate", "--out-dir", "vault/North/Handbooks", "--strict"],
+            &dir
+        )
+        .status
+        .success()
+    );
     let scanned = cosmere_rpg_extractor::handbook::Lookup::scan_in(&handbooks, &vault).unwrap();
     let cached = cosmere_rpg_extractor::handbook::Lookup::load_in(&handbooks, &vault).unwrap();
     assert_eq!(scanned.candidates("North").0, cached.candidates("North").0);
@@ -347,6 +369,27 @@ fn configured_book_outputs_share_a_vault_root() {
         assert!(result.status.success(), "{result:?}");
         assert_eq!(fs::read_to_string(&scene).unwrap(), text);
     }
+}
+
+#[test]
+fn unconfigured_sources_require_explicit_destinations() {
+    let dir = fixture("unconfigured");
+    fs::write(
+        dir.join("sources.yaml"),
+        "vault_root: vault\npdf_dir: PDFs\n",
+    )
+    .unwrap();
+    for args in [
+        vec!["handbook", "--pdf", "Demo.pdf"],
+        vec!["module", "--pdf", "Demo.pdf"],
+        vec!["statblocks", "--pdf", "Demo.pdf", "--pages", "1"],
+    ] {
+        let result = run(&args, &dir);
+        assert!(!result.status.success(), "{result:?}");
+        assert!(String::from_utf8_lossy(&result.stderr).contains("--out-dir"));
+    }
+    assert!(!dir.join("output").exists());
+    assert!(!dir.join("vault").exists());
 }
 
 #[test]

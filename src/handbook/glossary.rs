@@ -161,10 +161,7 @@ impl Glossary {
         if let Some(pages) = direct.or(indirect) {
             for range in pages.split(',').map(str::trim) {
                 if let Ok(page) = range.split(['–', '-']).next().unwrap().parse::<u32>() {
-                    refs.push(format!(
-                        "[[copyrighted/{pdf}#page={}|{range}]]",
-                        page + s.offset
-                    ));
+                    refs.push(format!("[[{pdf}#page={}|{range}]]", page + s.offset));
                 }
             }
         }
@@ -180,7 +177,7 @@ impl Glossary {
         // Label the fallback explicitly so it cannot be confused with a rule page.
         let redirect = see.map(|t| format!("See {t}. ")).unwrap_or_default();
         format!(
-            "{redirect}[[copyrighted/{pdf}#page={}|Index p. {}]]",
+            "{redirect}[[{pdf}#page={}|Index p. {}]]",
             term.start,
             term.start.saturating_sub(s.offset)
         )

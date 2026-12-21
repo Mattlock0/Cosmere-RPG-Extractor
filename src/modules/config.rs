@@ -79,8 +79,17 @@ pub struct Output {
 #[serde(default, deny_unknown_fields)]
 pub struct Obsidian {
     pub vault_root: Option<PathBuf>,
+    #[serde(skip)]
+    pub pdf_dir: Option<PathBuf>,
     pub scene_contents_threshold: usize,
     pub embed_statblocks: bool,
+}
+impl Obsidian {
+    pub fn pdf_dir(&self) -> &Path {
+        self.pdf_dir
+            .as_deref()
+            .unwrap_or(&crate::sources::Sources::defaults().pdf_dir)
+    }
 }
 fn merge(a: &mut Value, b: Value) {
     match (a, b) {

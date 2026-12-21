@@ -77,8 +77,8 @@ struct Input {
 struct Stats {
     #[command(flatten)]
     input: Input,
-    #[arg(long, short, default_value = "output/statblocks")]
-    out_dir: PathBuf,
+    #[arg(long, short)]
+    out_dir: Option<PathBuf>,
     #[arg(long, short, value_enum, default_value = "obsidian-inline")]
     format: Format,
 }
@@ -125,22 +125,6 @@ struct Module {
 fn load(input: &Input) -> Result<Pdf> {
     Pdf::new(Arc::new(fs::read(&input.pdf)?)).map_err(|e| anyhow::anyhow!("PDF: {e:?}"))
 }
-fn repo() -> Option<PathBuf> {
-    for p in [std::env::current_dir().ok(), std::env::current_exe().ok()]
-        .into_iter()
-        .flatten()
-    {
-        for d in p.ancestors() {
-            if d.join("Cargo.toml").is_file()
-                && d.join("src/cli.rs").is_file()
-                && d.join("src/lib.rs").is_file()
-            {
-                return Some(PathBuf::from("output/reports"));
-            }
-        }
-    }
-    None
-}
 fn identical_pdf(source: &std::path::Path, destination: &std::path::Path) -> std::io::Result<bool> {
     use std::io::Read;
     let mut input = fs::File::open(source)?;
@@ -163,65 +147,67 @@ fn identical_pdf(source: &std::path::Path, destination: &std::path::Path) -> std
     Ok(true)
 }
 
-// Copy only from the user's copyrighted input directory, keeping PDF links
-// resolvable when the generated output directory is opened as an Obsidian vault.
-fn copy_sourcebooks(vault: &std::path::Path, copied: &mut BTreeSet<PathBuf>) -> Result<()> {
-    let source = std::path::Path::new("copyrighted");
-    if !source.is_dir() {
-        return Ok(());
-    }
-    let target = vault.join("copyrighted");
+// Copy configured sourcebooks and the explicit standalone input for PDF links.
+fn copy_sourcebooks(
+    sources: &Sources,
+    vault: &Path,
+    input: Option<&Path>,
+    copied: &mut BTreeSet<PathBuf>,
+) -> Result<()> {
+    let target = vault.join(&sources.pdf_dir);
     fs::create_dir_all(&target)?;
     if !copied.insert(target.canonicalize()?) {
         return Ok(());
     }
-    for entry in fs::read_dir(source)? {
-        let entry = entry?;
-        if entry.file_type()?.is_file()
-            && entry
-                .path()
-                .extension()
-                .is_some_and(|e| e.eq_ignore_ascii_case("pdf"))
+    let files: BTreeSet<_> = sources
+        .pdfs()
+        .chain(input)
+        .filter(|file| file.is_file())
+        .collect();
+    let mut destinations = BTreeMap::new();
+    for source in files {
+        let name = source
+            .file_name()
+            .ok_or_else(|| anyhow::anyhow!("PDF has no filename: {}", source.display()))?;
+        let dest = target.join(name);
+        let source = source.canonicalize()?;
+        if let Some(first) = destinations.insert(dest.clone(), source.clone()) {
+            ensure!(
+                identical_pdf(&first, &source)?,
+                "Conflicting source PDF filenames: {} and {}",
+                first.display(),
+                source.display()
+            );
+        }
+        if !dest.is_file()
+            || (source != dest.canonicalize()? && !identical_pdf(&source, &dest).unwrap_or(false))
         {
-            let dest = target.join(entry.file_name());
-            if !dest.is_file()
-                || (entry.path().canonicalize()? != dest.canonicalize()?
-                    && !identical_pdf(&entry.path(), &dest).unwrap_or(false))
-            {
-                fs::copy(entry.path(), &dest)?;
-                progress::written(&dest);
-            }
+            fs::copy(&source, &dest)?;
+            progress::written(&dest);
         }
     }
     Ok(())
 }
-fn output_vault(out: &Path, configured: &Path) -> Result<PathBuf> {
-    if configured.is_dir() && out.canonicalize()?.starts_with(configured.canonicalize()?) {
-        Ok(configured.to_path_buf())
-    } else {
-        Ok(out
-            .parent()
-            .filter(|p| !p.as_os_str().is_empty())
-            .unwrap_or(Path::new("."))
-            .to_path_buf())
-    }
+
+fn configured_vault(out: &Path, vault: &Path) -> Result<()> {
+    fs::create_dir_all(vault)?;
+    fs::create_dir_all(out)?;
+    ensure!(
+        out.canonicalize()?.starts_with(vault.canonicalize()?),
+        "Output directory {} must be inside the configured vault root {}",
+        out.display(),
+        vault.display()
+    );
+    Ok(())
 }
 
-fn configured_lookup(
-    sources: &Sources,
-    vault: &Path,
-    registry: bool,
-    include_legacy: bool,
-) -> Result<Lookup> {
+fn configured_lookup(sources: &Sources, vault: &Path, registry: bool) -> Result<Lookup> {
     let mut lookup = Lookup::default();
-    let mut roots: BTreeSet<_> = sources
+    let roots: BTreeSet<_> = sources
         .handbooks
         .iter()
         .map(|source| source.out_dir.clone())
         .collect();
-    if include_legacy {
-        roots.insert(vault.join("Handbooks"));
-    }
     let base = vault.canonicalize()?;
     for root in roots {
         if root.is_dir() && root.canonicalize()?.starts_with(&base) {
@@ -250,7 +236,9 @@ fn book(
     let out = m
         .out_dir
         .or_else(|| source.map(|source| source.out_dir.clone()))
-        .unwrap_or_else(|| "output/Handbooks".into());
+        .ok_or_else(|| {
+            anyhow::anyhow!("Configure this Handbook in sources.yaml or supply --out-dir")
+        })?;
     let pdf = load(&m.input)?;
     let profile = m
         .profile
@@ -258,14 +246,15 @@ fn book(
         .or_else(|| source.map(|source| source.profile.as_str()))
         .unwrap_or("cosmere");
     let mut s = settings(profile, m.config.as_deref())?;
-    fs::create_dir_all(&out)?;
     let vault = s
         .obsidian
         .vault_root
         .clone()
-        .map_or_else(|| output_vault(&out, &sources.vault_root), Ok)?;
+        .unwrap_or_else(|| sources.vault_root.clone());
+    configured_vault(&out, &vault)?;
     s.obsidian.vault_root = Some(vault.clone());
-    copy_sourcebooks(&vault, copied)?;
+    s.obsidian.pdf_dir = Some(sources.pdf_dir.clone());
+    copy_sourcebooks(sources, &vault, Some(&m.input.pdf), copied)?;
     let mut local;
     let index = if let Some(index) = index {
         index
@@ -306,7 +295,7 @@ fn book(
     warnings.sort();
     warnings.dedup();
     println!("{}: {count} notes, {} warnings", s.title, warnings.len());
-    if let Some(dir) = repo() {
+    if let Some(dir) = &sources.report_dir {
         fs::create_dir_all(&dir)?;
         progress::write(
             dir.join(format!("{}.md", safe(&s.title))),
@@ -333,7 +322,7 @@ fn book(
 fn combined(sources: &Sources, strict: bool, registry: bool) -> Result<()> {
     fs::create_dir_all(&sources.vault_root)?;
     let mut index = if registry {
-        configured_lookup(sources, &sources.vault_root, true, false)?
+        configured_lookup(sources, &sources.vault_root, true)?
     } else {
         Lookup::default()
     };
@@ -393,7 +382,7 @@ fn combined(sources: &Sources, strict: bool, registry: bool) -> Result<()> {
                 &source.profile,
             )?;
         }
-        copy_sourcebooks(&sources.vault_root, &mut copied)?;
+        copy_sourcebooks(sources, &sources.vault_root, None, &mut copied)?;
         count += 1;
     }
     // All shared destinations must exist before any Module links are rendered.
@@ -464,33 +453,29 @@ fn run(
         .out_dir
         .or(s.output.modules.clone())
         .or_else(|| module.map(|source| source.out_dir.clone()))
-        .unwrap_or_else(|| "output/modules".into());
-    fs::create_dir_all(&out)?;
+        .ok_or_else(|| {
+            anyhow::anyhow!("Configure this Module in sources.yaml or supply --out-dir")
+        })?;
     let vault = s
         .obsidian
         .vault_root
         .clone()
-        .map_or_else(|| output_vault(&out, &sources.vault_root), Ok)?;
-    fs::create_dir_all(&vault)?;
+        .unwrap_or_else(|| sources.vault_root.clone());
+    configured_vault(&out, &vault)?;
     s.obsidian.vault_root = Some(vault.clone());
+    s.obsidian.pdf_dir = Some(sources.pdf_dir.clone());
     let scanned;
     let index = if let Some(index) = index {
         index
     } else {
         scanned = if let Some(root) = s.references.remove("handbooks") {
-            if root.is_dir() && root.canonicalize()?.starts_with(vault.canonicalize()?) {
-                if registry {
-                    Lookup::load_in(&root, &vault)?
-                } else {
-                    Lookup::scan_in(&root, &vault)?
-                }
-            } else if registry {
-                Lookup::load(&root)?
+            if registry {
+                Lookup::load_in(&root, &vault)?
             } else {
-                Lookup::scan(&root)?
+                Lookup::scan_in(&root, &vault)?
             }
         } else {
-            configured_lookup(sources, &vault, registry, module.is_none())?
+            configured_lookup(sources, &vault, registry)?
         };
         &scanned
     };
@@ -518,9 +503,11 @@ fn run(
     let stats_dir = m
         .statblocks_dir
         .or(s.references.get("adversaries").cloned())
-        .unwrap_or_else(|| out.join(safe(&s.title)).join("Adversaries"));
-    copy_sourcebooks(&vault, copied)?;
-    s.references.insert("adversaries".into(), stats_dir.clone());
+        .or_else(|| module.map(|source| source.statblocks_dir.clone()));
+    copy_sourcebooks(sources, &vault, Some(&m.input.pdf), copied)?;
+    if let Some(dir) = &stats_dir {
+        s.references.insert("adversaries".into(), dir.clone());
+    }
     let end = if s.end == 0 { len } else { s.end.min(len) };
     ensure!(s.start <= end, "Empty extraction range");
     if !m.no_statblocks {
@@ -532,24 +519,30 @@ fn run(
             configured.or_else(|| module_statblock_spec(&s))
         };
         let mut extracted = false;
-        if let Some(spec) = spec {
-            cached = module_stats(
-                &pdf,
-                &spec,
-                &stats_dir,
-                own.map_or(profile, |source| &source.profile),
-                s.start..=end,
-            )?;
+        let destination = || {
+            stats_dir.as_deref().ok_or_else(|| {
+                anyhow::anyhow!(
+                    "Configure statblocks_dir in sources.yaml or supply --statblocks-dir"
+                )
+            })
+        };
+        if own.is_none()
+            && let Some(spec) = &spec
+        {
+            cached = module_stats(&pdf, spec, destination()?, profile, s.start..=end)?;
             extracted = true;
         }
-        if let Some(module) = module {
-            for source in &sources.statblocks {
-                if !module.statblocks.contains(&source.profile)
-                    || own.is_some_and(|own| own.pdf == source.pdf)
-                    || !source.pdf.is_file()
-                {
-                    continue;
+        // Follow the same precedence as combined extraction, including the Module's own statblocks.
+        for source in &sources.statblocks {
+            if own.is_some_and(|own| own.pdf == source.pdf) {
+                if let Some(spec) = &spec {
+                    cached =
+                        module_stats(&pdf, spec, destination()?, &source.profile, s.start..=end)?;
+                    extracted = true;
                 }
+            } else if module.is_some_and(|module| module.statblocks.contains(&source.profile))
+                && source.pdf.is_file()
+            {
                 let input = Input {
                     pdf: source.pdf.clone(),
                     pages: None,
@@ -558,7 +551,7 @@ fn run(
                 stats_for_source(
                     &pdf,
                     &source.pages,
-                    &stats_dir,
+                    destination()?,
                     Format::ObsidianInline,
                     &source.profile,
                 )?;
@@ -669,10 +662,7 @@ fn run(
     }
     ensure!(written > 0, "No matching chapter or pages");
     for root in roots {
-        warnings.extend(validate(
-            &root,
-            s.obsidian.vault_root.as_deref().unwrap_or(&out),
-        )?)
+        warnings.extend(validate(&root, &vault)?)
     }
     warnings.sort();
     warnings.dedup();
@@ -681,7 +671,7 @@ fn run(
         report += &format!("- {w}\n")
     }
     println!("{written} selected notes, {} warnings", warnings.len());
-    if let Some(dir) = m.report_dir.or_else(repo) {
+    if let Some(dir) = m.report_dir.or_else(|| sources.report_dir.clone()) {
         fs::create_dir_all(&dir)?;
         ensure!(
             !dir.canonicalize()?.starts_with(out.canonicalize()?),
@@ -761,7 +751,15 @@ fn execute(cli: Cli) -> Result<()> {
             let profile = source
                 .or(preset)
                 .map_or("cosmere", |source| source.profile.as_str());
-            stats_for_source(&pdf, spec, &a.out_dir, a.format, profile)
+            let out = a
+                .out_dir
+                .or_else(|| source.or(preset).map(|source| source.out_dir.clone()))
+                .ok_or_else(|| {
+                    anyhow::anyhow!(
+                        "Configure this statblock source in sources.yaml or supply --out-dir"
+                    )
+                })?;
+            stats_for_source(&pdf, spec, &out, a.format, profile)
         }
         Command::Module(m) => run(
             m,
@@ -801,7 +799,10 @@ fn execute(cli: Cli) -> Result<()> {
             vault_root,
             strict,
         } => {
-            let v = validate(&out_dir, vault_root.as_deref().unwrap_or(&out_dir))?;
+            let v = validate(
+                &out_dir,
+                vault_root.as_deref().unwrap_or(&sources.vault_root),
+            )?;
             for e in &v {
                 println!("{e}")
             }

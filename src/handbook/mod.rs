@@ -181,11 +181,11 @@ pub fn extract(
     variants.retain(|_, v| v.len() > 1);
     let root = safe(&s.title);
     fs::create_dir_all(out)?;
-    let vault = s.obsidian.vault_root.as_deref().unwrap_or_else(|| {
-        out.parent()
-            .filter(|p| !p.as_os_str().is_empty())
-            .unwrap_or(Path::new("."))
-    });
+    let vault = s
+        .obsidian
+        .vault_root
+        .as_deref()
+        .unwrap_or(&crate::sources::Sources::defaults().vault_root);
     let prefix = out
         .canonicalize()?
         .strip_prefix(vault.canonicalize()?)?
@@ -196,7 +196,12 @@ pub fn extract(
     } else {
         prefix + "/"
     };
-    let pdf_name = file.file_name().unwrap_or_default().to_string_lossy();
+    let pdf_path = s
+        .obsidian
+        .pdf_dir()
+        .join(file.file_name().unwrap_or_default())
+        .to_string_lossy()
+        .replace('\\', "/");
     let full = sel.pages.is_none() && sel.chapter.is_none();
     let mut used = BTreeSet::new();
     let mut ids = BTreeSet::new();
@@ -326,10 +331,7 @@ pub fn extract(
         if available(i) {
             format!("[[{}|{}]]", destinations[i], display_title(&notes[i]))
         } else {
-            format!(
-                "[[copyrighted/{pdf_name}#page={}|{}]]",
-                notes[i].start, notes[i].title
-            )
+            format!("[[{pdf_path}#page={}|{}]]", notes[i].start, notes[i].title)
         }
     };
     let mut footer = vec![String::new(); notes.len()];
@@ -355,9 +357,8 @@ pub fn extract(
             }
         }
         if let Some(page) = s.worked_sheets.get(&num) {
-            footer[i] += &format!(
-                "\n> [!example]- Worked character sheet\n> ![[copyrighted/{pdf_name}#page={page}]]\n"
-            );
+            footer[i] +=
+                &format!("\n> [!example]- Worked character sheet\n> ![[{pdf_path}#page={page}]]\n");
         }
         if let Some(&j) = steps.get(&(num + 1)) {
             footer[i] += &format!("\nNext: {}\n", link(j));
@@ -439,7 +440,7 @@ pub fn extract(
         }
         extra[tree] += &format!("{chart}~~~\n");
         for p in t.start..=t.end {
-            extra[tree] += &format!("\n![[copyrighted/{pdf_name}#page={p}]]\n");
+            extra[tree] += &format!("\n![[{pdf_path}#page={p}]]\n");
         }
         if let Some(j) = path {
             extra[j] += &format!("\n{}\n\n{list}", link(tree));
@@ -455,7 +456,7 @@ pub fn extract(
         index += &format!("- [ ] {}\n", link(i));
     }
     for &p in &s.sheets {
-        index += &format!("\n![[copyrighted/{pdf_name}#page={p}]]\n");
+        index += &format!("\n![[{pdf_path}#page={p}]]\n");
     }
     if !s.images.is_empty() || !s.illustrations.is_empty() {
         let catalog = art::candidates(pdf);
@@ -580,7 +581,7 @@ pub fn extract(
             *text += &format!("\n## {}\n", headings[i]);
         }
         if n.kind == "term" {
-            *text += &format!("\n{}\n", glossary.render(n, &link, &notes, &pdf_name, s));
+            *text += &format!("\n{}\n", glossary.render(n, &link, &notes, &pdf_path, s));
             continue;
         }
         let prose = bold_run.replace_all(&n.body, |c: &regex::Captures| {
@@ -678,7 +679,7 @@ pub fn extract(
         for p in s.source_panels.keys() {
             text = text.replace(
                 &format!("{{{{panel:{p}}}}}"),
-                &format!("![[copyrighted/{pdf_name}#page={p}]]"),
+                &format!("![[{pdf_path}#page={p}]]"),
             );
         }
         text += &footer[i];
