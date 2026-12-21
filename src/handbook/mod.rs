@@ -128,7 +128,7 @@ fn slug(s: &str) -> String {
 fn write(out: &Path, path: &str, body: &str) -> Result<()> {
     let file = out.join(format!("{path}.md"));
     fs::create_dir_all(file.parent().unwrap())?;
-    fs::write(file, body)?;
+    crate::progress::write(file, body)?;
     Ok(())
 }
 
@@ -504,7 +504,7 @@ pub fn extract(
     // complete label before looking up individual words such as "range".
     let bold_run = regex::Regex::new(r"\*\*[^*\n]+\*\*(?: \*\*[^*\n]+\*\*)+")?;
     let mut group_headers = BTreeSet::new();
-    for (i, n) in notes.iter().enumerate() {
+    for (i, n) in crate::progress::track("Rendering Handbook entries", notes.iter().enumerate()) {
         if owners[i] == i
             && n.kind != "chapter"
             && let Some(&j) = chapters.get(&n.ch)
@@ -658,7 +658,7 @@ pub fn extract(
             *text += &format!("\nSee {}\n", link(k));
         }
     }
-    for (i, text) in output {
+    for (i, text) in crate::progress::track("Writing Handbook notes", output) {
         let mut text = reading::format_body(&text);
         for p in s.source_panels.keys() {
             text = text.replace(

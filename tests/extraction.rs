@@ -41,9 +41,30 @@ fn fixture() -> PathBuf {
     fs::write(dir.join("Demo.pdf"), pdf).unwrap();
     dir
 }
+fn verify_page_batches(dir: &Path) {
+    use cosmere_rpg_extractor::shared::pdf::{lines, lines_and_text, ordered_pages, page_text};
+    let pdf = hayro_syntax::Pdf::new(std::sync::Arc::new(fs::read(dir.join("Demo.pdf")).unwrap()))
+        .unwrap();
+    let text = page_text(&pdf, 1).unwrap();
+    let positioned = lines(&pdf, 1).unwrap();
+    let requests: Vec<_> = (1..20).rev().chain([1, 1]).collect();
+    let decoded = ordered_pages(&pdf, "fixture", requests.clone(), |reader, page| {
+        (page, lines_and_text(reader, 1).unwrap())
+    });
+    let mut order = Vec::new();
+    for (actual, (requested, (rows, plain))) in decoded {
+        order.push(actual);
+        assert_eq!(actual, requested);
+        assert_eq!(plain, text);
+        assert_eq!(rows, positioned);
+    }
+    assert_eq!(order, requests);
+}
+
 #[test]
 fn synthetic_pipeline() {
     let dir = fixture();
+    verify_page_batches(&dir);
     fs::create_dir_all(dir.join("copyrighted")).unwrap();
     fs::copy(dir.join("Demo.pdf"), dir.join("copyrighted/Demo.pdf")).unwrap();
     fs::write(

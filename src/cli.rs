@@ -1,14 +1,20 @@
 use anyhow::{Result, ensure};
 use clap::{Args, Parser, Subcommand};
 use cosmere_rpg_extractor::handbook::{self, Lookup, Selection};
+use cosmere_rpg_extractor::progress;
 use cosmere_rpg_extractor::{
     modules::validate::validate,
     modules::{config::*, layout::*, *},
-    shared::pdf::lines,
-    statblocks::{Format, range, stats_for_source},
+    shared::pdf::{lines, ordered_pages},
+    statblocks::{Format, module_stats, range, stats_for_source},
 };
 use hayro_syntax::{Pdf, object::Dict};
-use std::{collections::BTreeSet, fs, path::PathBuf, sync::Arc};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fs,
+    path::PathBuf,
+    sync::Arc,
+};
 
 #[derive(Parser)]
 #[command(
@@ -141,15 +147,40 @@ fn repo() -> Option<PathBuf> {
     }
     None
 }
+fn identical_pdf(source: &std::path::Path, destination: &std::path::Path) -> std::io::Result<bool> {
+    use std::io::Read;
+    let mut input = fs::File::open(source)?;
+    let mut output = fs::File::open(destination)?;
+    let mut remaining = input.metadata()?.len();
+    if remaining != output.metadata()?.len() {
+        return Ok(false);
+    }
+    let mut left = vec![0; 256 * 1024];
+    let mut right = vec![0; left.len()];
+    while remaining > 0 {
+        let size = remaining.min(left.len() as u64) as usize;
+        input.read_exact(&mut left[..size])?;
+        output.read_exact(&mut right[..size])?;
+        if left[..size] != right[..size] {
+            return Ok(false);
+        }
+        remaining -= size as u64;
+    }
+    Ok(true)
+}
+
 // Copy only from the user's copyrighted input directory, keeping PDF links
 // resolvable when the generated output directory is opened as an Obsidian vault.
-fn copy_sourcebooks(vault: &std::path::Path) -> Result<()> {
+fn copy_sourcebooks(vault: &std::path::Path, copied: &mut BTreeSet<PathBuf>) -> Result<()> {
     let source = std::path::Path::new("copyrighted");
     if !source.is_dir() {
         return Ok(());
     }
     let target = vault.join("copyrighted");
     fs::create_dir_all(&target)?;
+    if !copied.insert(target.canonicalize()?) {
+        return Ok(());
+    }
     for entry in fs::read_dir(source)? {
         let entry = entry?;
         if entry.file_type()?.is_file()
@@ -159,17 +190,26 @@ fn copy_sourcebooks(vault: &std::path::Path) -> Result<()> {
                 .is_some_and(|e| e.eq_ignore_ascii_case("pdf"))
         {
             let dest = target.join(entry.file_name());
-            if entry.path().canonicalize().ok() != dest.canonicalize().ok() {
-                fs::copy(entry.path(), dest)?;
+            if !dest.is_file()
+                || (entry.path().canonicalize()? != dest.canonicalize()?
+                    && !identical_pdf(&entry.path(), &dest).unwrap_or(false))
+            {
+                fs::copy(entry.path(), &dest)?;
+                progress::written(&dest);
             }
         }
     }
     Ok(())
 }
-fn book(m: Handbook, index: &mut Lookup, registry: bool) -> Result<()> {
+fn book(
+    m: Handbook,
+    index: &mut Lookup,
+    registry: bool,
+    copied: &mut BTreeSet<PathBuf>,
+) -> Result<()> {
     fs::create_dir_all(&m.out_dir)?;
     if m.out_dir == PathBuf::from("output/Handbooks") {
-        copy_sourcebooks(PathBuf::from("output").as_path())?;
+        copy_sourcebooks("output".as_ref(), copied)?;
     }
     let (pdf, _) = load(&m.input)?;
     let s = settings(&m.profile, m.config.as_deref())?;
@@ -204,7 +244,7 @@ fn book(m: Handbook, index: &mut Lookup, registry: bool) -> Result<()> {
     println!("{}: {count} notes, {} warnings", s.title, warnings.len());
     if let Some(dir) = repo() {
         fs::create_dir_all(&dir)?;
-        fs::write(
+        progress::write(
             dir.join(format!("{}.md", safe(&s.title))),
             format!(
                 "# {} extraction\n\n{count} notes\n\n{}\n\n## Review\n\n{}",
@@ -232,6 +272,7 @@ fn combined(strict: bool, registry: bool) -> Result<()> {
     } else {
         Lookup::default()
     };
+    let mut copied = BTreeSet::new();
     let mut count = 0;
     let mut files = fs::read_dir("copyrighted")?
         .map(|e| e.map(|x| x.path()))
@@ -256,45 +297,105 @@ fn combined(strict: bool, registry: bool) -> Result<()> {
                 },
                 &mut index,
                 registry,
+                &mut copied,
             )?;
             count += 1;
         }
     }
-    for file in files {
-        if file
-            .extension()
-            .is_some_and(|e| e.eq_ignore_ascii_case("pdf"))
-            && matches!(
-                detect(&file.to_string_lossy()),
-                "stonewalkers" | "stormlight-scenarios"
+    let stats_dir = PathBuf::from("output/Common/Adversaries");
+    let mut sources = files
+        .into_iter()
+        .filter(|file| {
+            file.extension()
+                .is_some_and(|e| e.eq_ignore_ascii_case("pdf"))
+        })
+        .filter_map(|file| {
+            let profile = detect(&file.to_string_lossy());
+            matches!(
+                profile,
+                "stonewalkers" | "stormlight-scenarios" | "stormlight-worldguide"
             )
-        {
-            run(
-                Module {
-                    input: Input {
-                        pdf: file,
-                        pages: None,
-                    },
-                    out_dir: None,
-                    config: None,
-                    profile: None,
-                    chapter: None,
-                    extract_statblocks: false,
-                    no_statblocks: false,
-                    statblocks_dir: None,
-                    report_dir: None,
-                    strict,
-                },
-                Some(&index),
-                registry,
-            )?;
+            .then_some((file, profile))
+        })
+        .collect::<Vec<_>>();
+    // Write World Guide statblocks last so their versions win filename collisions.
+    sources.sort_by_key(|(_, profile)| *profile == "stormlight-worldguide");
+    let mut modules = vec![];
+    for (file, profile) in sources {
+        let input = Input {
+            pdf: file,
+            pages: None,
+        };
+        if profile == "stormlight-worldguide" {
+            let (pdf, _) = load(&input)?;
+            stats_for_source(&pdf, profile, &stats_dir, Format::ObsidianInline, profile)?;
+            copy_sourcebooks("output".as_ref(), &mut copied)?;
             count += 1;
+        } else {
+            let (pdf, id) = load(&input)?;
+            let s = settings(profile, None)?;
+            let end = if s.end == 0 {
+                pdf.pages().len() as u32
+            } else {
+                s.end.min(pdf.pages().len() as u32)
+            };
+            let cached = if let Some(spec) = module_statblock_spec(&s, profile, &id) {
+                module_stats(&pdf, &spec, &stats_dir, profile, s.start..=end)?
+            } else {
+                BTreeMap::new()
+            };
+            modules.push((input, cached));
         }
+    }
+    // All shared destinations must exist before any Module links are rendered.
+    for (input, cached) in modules {
+        run(
+            Module {
+                input,
+                out_dir: None,
+                config: None,
+                profile: None,
+                chapter: None,
+                extract_statblocks: false,
+                no_statblocks: true,
+                statblocks_dir: Some(stats_dir.clone()),
+                report_dir: None,
+                strict,
+            },
+            Some(&index),
+            registry,
+            &mut copied,
+            cached,
+        )?;
+        count += 1;
     }
     ensure!(count > 0, "No supported books found");
     Ok(())
 }
-fn run(m: Module, index: Option<&Lookup>, registry: bool) -> Result<()> {
+fn module_statblock_spec(s: &Settings, profile: &str, id: &str) -> Option<String> {
+    match s.adversaries.as_slice() {
+        [start, end] => Some(format!("{start}-{end}")),
+        [] => [profile, id]
+            .into_iter()
+            .find(|v| matches!(*v, "stonewalkers" | "stormlight-worldguide"))
+            .map(str::to_owned),
+        pages => Some(
+            pages
+                .iter()
+                .map(u32::to_string)
+                .collect::<Vec<_>>()
+                .join(","),
+        ),
+    }
+}
+
+fn run(
+    m: Module,
+    index: Option<&Lookup>,
+    registry: bool,
+    copied: &mut BTreeSet<PathBuf>,
+    mut cached: BTreeMap<u32, Vec<Line>>,
+) -> Result<()> {
     let (pdf, id) = load(&m.input)?;
     let profile = m.profile.as_deref().unwrap_or(&id);
     let mut s = settings(profile, m.config.as_deref())?;
@@ -351,7 +452,7 @@ fn run(m: Module, index: Option<&Lookup>, registry: bool) -> Result<()> {
         s.obsidian.vault_root = Some(vault.to_path_buf());
     }
     if let Some(vault) = &s.obsidian.vault_root {
-        copy_sourcebooks(vault)?;
+        copy_sourcebooks(vault, copied)?;
     }
     s.references.insert("adversaries".into(), stats_dir.clone());
     // A collection can refer to creatures in Stonewalkers. Give that book its
@@ -395,28 +496,19 @@ fn run(m: Module, index: Option<&Lookup>, registry: bool) -> Result<()> {
             for entry in fs::read_dir(source)? {
                 let entry = entry?;
                 if entry.file_type()?.is_file() {
-                    fs::copy(entry.path(), stats_dir.join(entry.file_name()))?;
+                    let dest = stats_dir.join(entry.file_name());
+                    fs::copy(entry.path(), &dest)?;
+                    progress::written(&dest);
                 }
             }
         }
     }
+    let end = if s.end == 0 { len } else { s.end.min(len) };
+    ensure!(s.start <= end, "Empty extraction range");
     if !m.no_statblocks {
-        let spec = match s.adversaries.as_slice() {
-            [start, end] => Some(format!("{start}-{end}")),
-            [] => [profile, id.as_str()]
-                .into_iter()
-                .find(|v| matches!(*v, "stonewalkers" | "stormlight-worldguide"))
-                .map(str::to_owned),
-            pages => Some(
-                pages
-                    .iter()
-                    .map(u32::to_string)
-                    .collect::<Vec<_>>()
-                    .join(","),
-            ),
-        };
+        let spec = module_statblock_spec(&s, profile, &id);
         if let Some(spec) = spec {
-            stats_for_source(&pdf, &spec, &stats_dir, Format::ObsidianInline, profile)?;
+            cached = module_stats(&pdf, &spec, &stats_dir, profile, s.start..=end)?;
         } else {
             ensure!(
                 !m.extract_statblocks,
@@ -430,12 +522,15 @@ fn run(m: Module, index: Option<&Lookup>, registry: bool) -> Result<()> {
         .as_deref()
         .map(|v| range(v, len as usize))
         .transpose()?;
-    let end = if s.end == 0 { len } else { s.end.min(len) };
-    ensure!(s.start <= end, "Empty extraction range");
     fs::create_dir_all(&out)?;
     let mut pages = vec![];
-    for p in s.start..=end {
-        let mut ls = lines(&pdf, p)?;
+    let missing: Vec<_> = (s.start..=end)
+        .filter(|p| !cached.contains_key(p))
+        .collect();
+    for (p, result) in ordered_pages(&pdf, "Reading Module pages", missing, lines) {
+        cached.insert(p, result?);
+    }
+    for (p, mut ls) in cached {
         let (w, h) = pdf.pages()[p as usize - 1].base_dimensions();
         order(&mut ls, p, &s, w.into(), h.into(), &mut warnings);
         pages.push((p, ls));
@@ -540,10 +635,10 @@ fn run(m: Module, index: Option<&Lookup>, registry: bool) -> Result<()> {
             "Report directory must be outside module output"
         );
         let path = dir.join(format!("{}.md", safe(&s.title)));
-        fs::write(&path, &report)?;
+        progress::write(&path, &report)?;
         println!("{}", path.display());
         if profile == "cosmere" {
-            fs::write(
+            progress::write(
                 path.with_extension("suggested.yaml"),
                 format!(
                     "extends: cosmere\ntitle: {:?}\nexpected_pages: {len}\nstart: {}\nend: {end}\n",
@@ -559,19 +654,39 @@ fn run(m: Module, index: Option<&Lookup>, registry: bool) -> Result<()> {
 }
 fn main() -> Result<()> {
     let cli = Cli::parse();
-    if matches!(
+    use cosmere_rpg_extractor::errata_site::{self, URL, VERSION};
+    let started = std::time::Instant::now();
+    let check = if matches!(
         &cli.command,
         Command::Handbook(_)
             | Command::Extract { .. }
             | Command::Module(_)
             | Command::Statblocks(_)
     ) {
-        use cosmere_rpg_extractor::errata_site::{self, URL, VERSION};
-        eprintln!("Official errata {VERSION} · {URL}");
-        if let Err(reason) = errata_site::check() {
+        progress::enable();
+        eprintln!("Checking official errata {VERSION} · {URL}");
+        Some(std::thread::spawn(errata_site::check))
+    } else {
+        None
+    };
+    let result = execute(cli);
+    if let Some(check) = check {
+        if !check.is_finished() {
+            eprintln!("Waiting for official errata check");
+        }
+        if let Err(reason) = check.join().unwrap_or(Err("errata check failed")) {
             eprintln!("warning: {reason}. Continuing with bundled errata {VERSION}.");
         }
+        println!(
+            "Wrote {} files in {:.2}s",
+            progress::finish(),
+            started.elapsed().as_secs_f64()
+        );
     }
+    result
+}
+
+fn execute(cli: Cli) -> Result<()> {
     let registry = cli.registry;
     match cli.command {
         Command::Statblocks(a) => {
@@ -584,14 +699,14 @@ fn main() -> Result<()> {
                 &id,
             )
         }
-        Command::Module(m) => run(m, None, registry),
+        Command::Module(m) => run(m, None, registry, &mut BTreeSet::new(), BTreeMap::new()),
         Command::Handbook(m) => {
             let mut index = if registry {
                 Lookup::load(&m.out_dir)?
             } else {
                 Lookup::default()
             };
-            book(m, &mut index, registry)
+            book(m, &mut index, registry, &mut BTreeSet::new())
         }
         Command::Extract { all: _, strict } => combined(strict, registry),
         Command::Inspect(a) => {

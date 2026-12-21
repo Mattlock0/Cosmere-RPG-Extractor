@@ -4,6 +4,10 @@ A native Rust CLI and library for extracting Cosmere RPG handbooks, adversaries 
 
 ## Build and extract
 
+Run `cargo run extract --all` for a full extraction. This project's default `dev` profile uses the release optimization level (`opt-level = 3`) while retaining debug symbols and runtime checks. Cargo still places the executable in `target/debug`. The first optimized build takes longer. Plain `cargo test` uses unoptimized builds.
+
+To build and invoke the release executable directly, use these commands.
+
 ```powershell
 cargo build --release --locked
 $extractor = '.\target\release\cosmere-rpg-extractor.exe'
@@ -15,6 +19,8 @@ $extractor = '.\target\release\cosmere-rpg-extractor.exe'
 & $extractor module --pdf 'copyrighted/Stormlight Scenarios.pdf'
 & $extractor validate --out-dir output/modules --vault-root output --strict
 ```
+
+Extraction shows live progress only in a terminal. The final summary counts distinct files written during the run, including copied PDFs, artwork and review reports, and gives total elapsed time. Registry metadata and unchanged PDFs skipped during copying are excluded. See [extraction performance](docs/performance.md) for benchmark results and fidelity checks. PDF decoding uses up to eight independent readers. Set `$env:RAYON_NUM_THREADS = '4'` to limit parallelism on machines with less memory.
 
 ## Official errata
 

@@ -1,6 +1,7 @@
 pub mod errata;
 pub mod errata_site;
 pub mod handbook;
+pub mod progress;
 pub mod shared;
 use shared::pdf;
 pub mod modules;

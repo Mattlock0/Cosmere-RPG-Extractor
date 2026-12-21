@@ -75,6 +75,7 @@ fn save(path: &Path, w: u32, h: u32, data: &[u8]) -> Result<()> {
     let mut writer = e.write_header()?;
     writer.write_image_data(data)?;
     writer.finish()?;
+    crate::progress::written(path);
     Ok(())
 }
 pub struct Catalog<'a> {
@@ -83,7 +84,7 @@ pub struct Catalog<'a> {
 }
 pub fn candidates(pdf: &Pdf) -> Catalog<'_> {
     let mut freq = HashMap::new();
-    for p in 1..=pdf.pages().len() as u32 {
+    for p in crate::progress::track("Cataloging PDF artwork", 1..=pdf.pages().len() as u32) {
         for a in assets(pdf, p) {
             *freq.entry(format!("{:?}", a.obj_id())).or_default() += 1
         }
@@ -102,7 +103,7 @@ pub fn export(
     let root = module_dir(&notes[0].name, s);
     let mut result: Vec<Asset> = vec![];
     let mut seen = BTreeMap::<u64, usize>::new();
-    for (p, lines) in pages {
+    for (p, lines) in crate::progress::track("Exporting artwork by page", pages) {
         let cap = lines.iter().find_map(|l| CAPTION.captures(&l.text));
         let extra = s.images.get(p).and_then(|t| t.split_once(':'));
         let mut imgs = assets(catalog.pdf, *p);
@@ -252,7 +253,7 @@ pub fn export(
                 if jpeg {
                     let file = out.join(&path);
                     fs::create_dir_all(file.parent().unwrap())?;
-                    fs::write(file, &data)?;
+                    crate::progress::write(file, &data)?;
                 } else {
                     save(&out.join(&path), w, h, &data)?;
                 }

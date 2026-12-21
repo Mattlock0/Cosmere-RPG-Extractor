@@ -1,5 +1,9 @@
 use anyhow::Result;
-use std::{collections::BTreeSet, fs, path::Path};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fs,
+    path::Path,
+};
 pub fn validate(root: &Path, vault: &Path) -> Result<Vec<String>> {
     let mut files = vec![];
     let mut dirs = vec![root.to_path_buf()];
@@ -20,7 +24,9 @@ pub fn validate(root: &Path, vault: &Path) -> Result<Vec<String>> {
     let mut errors = vec![];
     let re = regex::Regex::new(r"\[\[([^\]]+)\]\]")?;
     let mut seen = BTreeSet::new();
-    for file in files {
+    let mut resolved = BTreeMap::new();
+    let mut headings = BTreeMap::new();
+    for file in crate::progress::track("Validating Markdown files", files) {
         let body = fs::read_to_string(&file)?;
         let mut images = BTreeSet::new();
         for c in re.captures_iter(&body) {
@@ -46,24 +52,34 @@ pub fn validate(root: &Path, vault: &Path) -> Result<Vec<String>> {
                 } else {
                     format!("{name}.md")
                 };
-                let Some(p) = [vault, local, root, Path::new(".")]
-                    .iter()
-                    .map(|v| v.join(&dest))
-                    .find(|p| p.is_file())
-                else {
+                let Some(p) = resolved.entry(dest.clone()).or_insert_with(|| {
+                    [vault, local, root, Path::new(".")]
+                        .iter()
+                        .map(|v| v.join(&dest))
+                        .find(|p| p.is_file())
+                }) else {
                     errors.push(format!("{} unresolved {t}", file.display()));
                     continue;
                 };
-                path = p;
+                path = p.clone();
             }
             if !h.is_empty()
                 && !(name.ends_with(".pdf") && h.starts_with("page="))
                 && seen.insert((path.clone(), h.to_owned()))
-                && !fs::read_to_string(&path)?
-                    .lines()
-                    .any(|l| l.starts_with('#') && l.trim_start_matches('#').trim() == h)
             {
-                errors.push(format!("{} missing heading {h}", path.display()))
+                let titles = match headings.entry(path.clone()) {
+                    std::collections::btree_map::Entry::Occupied(entry) => entry.into_mut(),
+                    std::collections::btree_map::Entry::Vacant(entry) => entry.insert(
+                        fs::read_to_string(&path)?
+                            .lines()
+                            .filter(|line| line.starts_with('#'))
+                            .map(|line| line.trim_start_matches('#').trim().to_owned())
+                            .collect::<BTreeSet<_>>(),
+                    ),
+                };
+                if !titles.contains(h) {
+                    errors.push(format!("{} missing heading {h}", path.display()))
+                }
             }
         }
     }

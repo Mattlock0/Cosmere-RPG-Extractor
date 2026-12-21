@@ -1,8 +1,9 @@
+use crate::{modules::Line, shared::pdf};
 use crate::{modules::layout::safe, parse_page, parse_pages};
 use anyhow::{Context, Result, ensure};
 use clap::ValueEnum;
 use hayro_syntax::Pdf;
-use std::{fs, path::Path};
+use std::{collections::BTreeMap, fs, ops::RangeInclusive, path::Path};
 #[derive(ValueEnum, Clone, Copy, PartialEq)]
 pub enum Format {
     Raw,
@@ -28,13 +29,45 @@ pub fn stats_for_source(
     format: Format,
     source: &str,
 ) -> Result<()> {
-    let v =
+    extract_pages(pdf, spec, out, format, source, None).map(|_| ())
+}
+
+/// Retain positioned lines only where the Module will read the same pages.
+pub fn module_stats(
+    pdf: &Pdf,
+    spec: &str,
+    out: &Path,
+    source: &str,
+    pages: RangeInclusive<u32>,
+) -> Result<BTreeMap<u32, Vec<Line>>> {
+    extract_pages(pdf, spec, out, Format::ObsidianInline, source, Some(pages))
+}
+
+fn extract_pages(
+    pdf: &Pdf,
+    spec: &str,
+    out: &Path,
+    format: Format,
+    source: &str,
+    module: Option<RangeInclusive<u32>>,
+) -> Result<BTreeMap<u32, Vec<Line>>> {
+    let pages =
         range(spec, pdf.pages().len()).context("Use --pages for an unknown statblock source")?;
     fs::create_dir_all(out)?;
-    for n in v {
-        let text = crate::shared::pdf::page_text(pdf, n)?;
+    let mut positioned = BTreeMap::new();
+    for (n, result) in pdf::ordered_pages(pdf, "Extracting adversary pages", pages, |reader, n| {
+        if module.as_ref().is_some_and(|range| range.contains(&n)) {
+            pdf::lines_and_text(reader, n).map(|(lines, text)| (Some(lines), text))
+        } else {
+            pdf::page_text(reader, n).map(|text| (None, text))
+        }
+    }) {
+        let (lines, text) = result?;
+        if let Some(lines) = lines {
+            positioned.insert(n, lines);
+        }
         if format == Format::Raw {
-            fs::write(out.join(format!("{n}.txt")), text)?;
+            crate::progress::write(out.join(format!("{n}.txt")), text)?;
             continue;
         }
         for mut b in parse_page(&text) {
@@ -45,8 +78,8 @@ pub fn stats_for_source(
                 Format::ObsidianFrontmatter => ("md", b.into_obsidian_frontmatter()),
                 _ => ("md", b.into_obsidian_inline()),
             };
-            fs::write(out.join(format!("{name}.{ext}")), data)?;
+            crate::progress::write(out.join(format!("{name}.{ext}")), data)?;
         }
     }
-    Ok(())
+    Ok(positioned)
 }

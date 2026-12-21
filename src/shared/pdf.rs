@@ -8,7 +8,10 @@ use pdf_extract::{MediaBox, OutputDev, OutputError, Transform};
 #[cfg(feature = "rayon")]
 use rayon::iter::ParallelIterator;
 
-struct ExtendedPlainTextOutput<'a> {
+struct ExtendedPlainTextOutput<'a, 'b> {
+    // Overlapping adversary pages need both layouts. Replay glyph and path
+    // events into an independent plain-text state during the same PDF pass.
+    plain: Option<&'b mut dyn OutputDev>,
     geometry: Option<&'a mut Geometry>,
     writer: &'a mut String,
     lines: Option<&'a mut Vec<crate::modules::Line>>,
@@ -21,13 +24,16 @@ struct ExtendedPlainTextOutput<'a> {
     font: String,
 }
 
-impl OutputDev for ExtendedPlainTextOutput<'_> {
+impl OutputDev for ExtendedPlainTextOutput<'_, '_> {
     fn begin_page(
         &mut self,
         _page_num: u32,
         media_box: &MediaBox,
         _: Option<(f64, f64, f64, f64)>,
     ) -> Result<(), OutputError> {
+        if let Some(plain) = &mut self.plain {
+            plain.begin_page(_page_num, media_box, None)?;
+        }
         self.flip_ctm = Transform2D::row_major(1., 0., 0., -1., 0., media_box.ury - media_box.lly);
         Ok(())
     }
@@ -44,6 +50,9 @@ impl OutputDev for ExtendedPlainTextOutput<'_> {
         font_size: f64,
         char: &str,
     ) -> Result<(), OutputError> {
+        if let Some(plain) = &mut self.plain {
+            plain.output_character(trm, width, _spacing, font_size, char)?;
+        }
         let position = trm.post_transform(&self.flip_ctm);
         let transformed_font_size_vec = trm.transform_vector(vec2(font_size, font_size));
         let transformed_font_size =
@@ -122,6 +131,9 @@ impl OutputDev for ExtendedPlainTextOutput<'_> {
     }
 
     fn begin_word(&mut self) -> Result<(), OutputError> {
+        if let Some(plain) = &mut self.plain {
+            plain.begin_word()?;
+        }
         self.font = self.fonts.next().unwrap_or_default();
         self.first_char = true;
         Ok(())
@@ -152,6 +164,9 @@ impl OutputDev for ExtendedPlainTextOutput<'_> {
         _color: &[f64],
         path: &pdf_extract::Path,
     ) -> Result<(), OutputError> {
+        if let Some(plain) = &mut self.plain {
+            plain.fill(_trm, _colorspace, _color, path)?;
+        }
         if let Some(geometry) = self.geometry.as_deref_mut() {
             geometry.record(_trm.post_transform(&self.flip_ctm), path);
         }
@@ -190,24 +205,69 @@ impl OutputDev for ExtendedPlainTextOutput<'_> {
     }
 }
 
-pub fn page_text(pdf: &Pdf, page_num: u32) -> Result<String, OutputError> {
-    let mut s = String::new();
+/// Decode bounded batches concurrently. Consume results in request order so
+/// page-dependent parsing, errors and file overwrites stay deterministic.
+pub fn ordered_pages<T: Send>(
+    pdf: &Pdf,
+    label: &str,
+    pages: impl IntoIterator<Item = u32>,
+    decode: impl Fn(&Pdf, u32) -> T + Sync,
+) -> impl Iterator<Item = (u32, T)> {
+    let pages: Vec<_> = pages.into_iter().collect();
+    #[cfg(not(feature = "rayon"))]
+    return crate::progress::track(label, pages).map(move |page| (page, decode(pdf, page)));
+
+    #[cfg(feature = "rayon")]
     {
-        let mut output = ExtendedPlainTextOutput {
-            geometry: None,
-            writer: &mut s,
-            lines: None,
-            fonts: Default::default(),
-            font: String::new(),
-            last_end: 100000.,
-            first_char: false,
-            last_y: 0.,
-            flip_ctm: Transform2D::identity(),
-            pending_icons: String::new(),
-        };
-        pdf_extract::output_doc_page(pdf, &mut output, page_num)?;
+        use rayon::prelude::*;
+        // Concurrent lookups on a shared reader can lose font spans. Share
+        // only the source bytes. Keep the original reader for protected PDFs
+        // that cannot be reopened without the caller's password.
+        let count = rayon::current_num_threads().min(8).min(pages.len());
+        let extra = (1..count)
+            .into_par_iter()
+            .map(|_| Pdf::new(pdf.data().clone()))
+            .collect::<Result<Vec<_>, _>>()
+            .unwrap_or_default();
+        let mut ready = Vec::new().into_iter();
+        crate::progress::track(label, 0..pages.len()).map(move |index| {
+            if ready.len() == 0 {
+                let batch = &pages[index..pages.len().min(index + 1 + extra.len())];
+                ready = batch
+                    .par_iter()
+                    .enumerate()
+                    .map(|(slot, &page)| {
+                        let reader = if slot == 0 { pdf } else { &extra[slot - 1] };
+                        decode(reader, page)
+                    })
+                    .collect::<Vec<_>>()
+                    .into_iter();
+            }
+            (pages[index], ready.next().unwrap())
+        })
     }
-    Ok(s)
+}
+
+fn plain_output(writer: &mut String) -> ExtendedPlainTextOutput<'_, '_> {
+    ExtendedPlainTextOutput {
+        plain: None,
+        geometry: None,
+        writer,
+        lines: None,
+        fonts: Default::default(),
+        font: String::new(),
+        last_end: 100000.,
+        first_char: false,
+        last_y: 0.,
+        flip_ctm: Transform2D::identity(),
+        pending_icons: String::new(),
+    }
+}
+
+pub fn page_text(pdf: &Pdf, page_num: u32) -> Result<String, OutputError> {
+    let mut text = String::new();
+    pdf_extract::output_doc_page(pdf, &mut plain_output(&mut text), page_num)?;
+    Ok(text)
 }
 
 pub fn extract_pages(
@@ -247,6 +307,8 @@ fn collect_fonts<'a>(
         return;
     }
     let mut font = String::new();
+    // Resource names can change meaning in nested forms.
+    let mut families = std::collections::HashMap::new();
     let mut stack = Vec::new();
     for ins in UntypedIter::new(content) {
         match &ins.operator[..] {
@@ -257,14 +319,23 @@ fn collect_fonts<'a>(
                     .operands()
                     .next()
                     .and_then(Object::into_name)
-                    .and_then(|v| resources.get_font(Name::new(&v)))
-                    .and_then(|d: Dict| d.get::<Name>(b"BaseFont".as_slice()))
-                    .map(|n| {
-                        String::from_utf8_lossy(&n)
-                            .rsplit('+')
-                            .next()
-                            .unwrap()
-                            .to_owned()
+                    .map(|v| {
+                        families
+                            .entry(v.to_vec())
+                            .or_insert_with(|| {
+                                resources
+                                    .get_font(Name::new(&v))
+                                    .and_then(|d: Dict| d.get::<Name>(b"BaseFont".as_slice()))
+                                    .map(|n| {
+                                        String::from_utf8_lossy(&n)
+                                            .rsplit('+')
+                                            .next()
+                                            .unwrap()
+                                            .to_owned()
+                                    })
+                                    .unwrap_or_default()
+                            })
+                            .clone()
                     })
                     .unwrap_or_default();
             }
@@ -346,6 +417,24 @@ pub fn positioned(
     n: u32,
     geometry: Option<&mut Geometry>,
 ) -> Result<Vec<crate::modules::Line>, OutputError> {
+    decode_lines(pdf, n, geometry, None)
+}
+
+pub fn lines_and_text(
+    pdf: &Pdf,
+    n: u32,
+) -> Result<(Vec<crate::modules::Line>, String), OutputError> {
+    let mut text = String::new();
+    let lines = decode_lines(pdf, n, None, Some(&mut plain_output(&mut text)))?;
+    Ok((lines, text))
+}
+
+fn decode_lines(
+    pdf: &Pdf,
+    n: u32,
+    geometry: Option<&mut Geometry>,
+    plain: Option<&mut dyn OutputDev>,
+) -> Result<Vec<crate::modules::Line>, OutputError> {
     let mut fonts = vec![];
     if let Some(page) = pdf.pages().get(n.wrapping_sub(1) as usize)
         && let Some(content) = page.page_stream()
@@ -355,6 +444,7 @@ pub fn positioned(
     let mut ls = vec![];
     let mut s = String::new();
     let mut out = ExtendedPlainTextOutput {
+        plain,
         geometry,
         writer: &mut s,
         lines: Some(&mut ls),

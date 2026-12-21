@@ -2,7 +2,7 @@ use hayro_syntax::{
     Pdf,
     object::{Dict, Name, Stream},
 };
-#[derive(Debug, Default, Clone)]
+#[derive(Debug, Default, Clone, PartialEq)]
 pub struct Line {
     pub x: f64,
     pub y: f64,

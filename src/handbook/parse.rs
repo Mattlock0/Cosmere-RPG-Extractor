@@ -2,7 +2,7 @@ use super::*;
 use crate::modules::Line;
 use crate::shared::{
     layout::prepare,
-    pdf::{Geometry, positioned},
+    pdf::{Geometry, ordered_pages, positioned},
 };
 
 fn card_text(mut lines: Vec<Line>, columns: &[f64]) -> String {
@@ -299,7 +299,12 @@ pub(super) fn parse(pdf: &Pdf, s: &Settings, w: &mut Vec<String>) -> Result<Vec<
     let mut ch = 0;
     let mut path = String::new();
     let mut conditions = false;
-    for p in s.start..=s.end {
+    let decoded = ordered_pages(pdf, "Reading Handbook pages", s.start..=s.end, |pdf, p| {
+        let mut geometry = Geometry::default();
+        let lines = positioned(pdf, p, s.trees.contains(&p).then_some(&mut geometry));
+        (lines, geometry)
+    });
+    for (p, (lines, geometry)) in decoded {
         if let Some(name) = s.chapters.get(&p) {
             ch = s.chapters.keys().position(|k| *k == p).unwrap();
             path.clear();
@@ -311,8 +316,7 @@ pub(super) fn parse(pdf: &Pdf, s: &Settings, w: &mut Vec<String>) -> Result<Vec<
             path = name.clone();
             notes.push(Entry::new(name, "path", ch, p, &path));
         }
-        let mut geometry = Geometry::default();
-        let mut ls = positioned(pdf, p, s.trees.contains(&p).then_some(&mut geometry))?;
+        let mut ls = lines?;
         if s.action_tables.contains(&p) {
             action_costs(&mut ls);
         }

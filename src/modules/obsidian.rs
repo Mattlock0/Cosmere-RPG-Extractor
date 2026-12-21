@@ -41,7 +41,7 @@ fn link(path: &str, label: &str) -> String {
 fn write(out: &Path, path: &str, body: &str) -> Result<()> {
     let file = out.join(format!("{path}.md"));
     fs::create_dir_all(file.parent().unwrap())?;
-    fs::write(file, compact_headings(body))?;
+    crate::progress::write(file, compact_headings(body))?;
     Ok(())
 }
 fn compact_headings(body: &str) -> String {
@@ -334,18 +334,37 @@ pub fn render(
     let mut backlinks = BTreeMap::<String, BTreeSet<String>>::new();
     let chapter_ref = Regex::new(r"(?i)^.{0,28}?chapter (\d+)\b")?;
     let special_item = Regex::new(r"\*\*\*([^*\[\]\n]+)\*\*\*")?;
+    // Scan independent bodies concurrently, then resolve references and
+    // accumulate backlinks and diagnostics in the original note order.
+    let bodies: Vec<_> = notes
+        .iter()
+        .map(|n| {
+            n.body.replace(
+                "**Skybreaker**, **Fourth Ideal**",
+                "**Skybreaker, Fourth Ideal**",
+            )
+        })
+        .collect();
+    let scan = |body: &String| {
+        body.lines()
+            .map(|line| re.find_iter(line).map(|m| m.range()).collect::<Vec<_>>())
+            .collect::<Vec<_>>()
+    };
+    #[cfg(feature = "rayon")]
+    let matches = {
+        use rayon::prelude::*;
+        bodies.par_iter().map(scan).collect::<Vec<_>>()
+    };
+    #[cfg(not(feature = "rayon"))]
+    let matches: Vec<_> = bodies.iter().map(scan).collect();
     let mut rendered = vec![String::new(); notes.len()];
-    for (i, n) in notes.iter().enumerate() {
+    for (i, n) in crate::progress::track("Rendering Module notes", notes.iter().enumerate()) {
         let mut adversaries = BTreeMap::new();
         let mut chars = BTreeMap::new();
         let mut text = String::new();
         let mut fenced = false;
         let mut pronunciation = false;
-        let body = n.body.replace(
-            "**Skybreaker**, **Fourth Ideal**",
-            "**Skybreaker, Fourth Ideal**",
-        );
-        for line in body.lines() {
+        for (line, hits) in bodies[i].lines().zip(&matches[i]) {
             if line.starts_with("```") {
                 fenced = !fenced;
             }
@@ -365,13 +384,13 @@ pub fn render(
             }
             let line_start = text.len();
             let mut last = 0;
-            for m in re.find_iter(line) {
-                if pronunciation && line[..m.start()].matches('|').count() == 2 {
+            for m in hits {
+                if pronunciation && line[..m.start].matches('|').count() == 2 {
                     continue;
                 }
-                let label = m.as_str();
+                let label = &line[m.clone()];
                 let k = key(label);
-                let emphasis = line[..m.start()]
+                let emphasis = line[..m.start]
                     .chars()
                     .rev()
                     .take_while(|c| *c == '*')
@@ -386,15 +405,15 @@ pub fn render(
                     }
                     v
                 } else {
-                    let is_ref = line[..m.start()].ends_with(['“', '"'])
+                    let is_ref = line[..m.start].ends_with(['“', '"'])
                         || table
-                            && &line[..m.start()] == "| "
-                            && line[m.end()..].starts_with(" | ")
+                            && &line[..m.start] == "| "
+                            && line[m.end..].starts_with(" | ")
                             && n.heads.iter().any(|heading| key(heading) == k)
                         || emphasis == 1
                         || k.starts_with("chapter ")
                         || n.kind == "appendix"
-                        || line[..m.start()].to_lowercase().ends_with("see ");
+                        || line[..m.start].to_lowercase().ends_with("see ");
                     let mut path = targets.get(&k).cloned();
                     if emphasis == 1
                         && let Some(term) = terms.get(&k)
@@ -409,7 +428,7 @@ pub fn render(
                     if n.kind == "appendix"
                         && path.is_none()
                         && !actors.contains_key(&k)
-                        && !line[..m.start()].ends_with(['“', '"'])
+                        && !line[..m.start].ends_with(['“', '"'])
                     {
                         continue;
                     }
@@ -417,7 +436,7 @@ pub fn render(
                         && path.is_none()
                         && let Some(options) = local.get(&k)
                     {
-                        let tail = &line[m.end()..];
+                        let tail = &line[m.end..];
                         if tail.starts_with("” section at the start of each chapter") {
                             continue;
                         }
@@ -450,7 +469,7 @@ pub fn render(
                             warn.push(format!("{} ambiguous {label}", n.name))
                         }
                     }
-                    let tail = line[m.end()..].trim_start();
+                    let tail = line[m.end..].trim_start();
                     let stat_reference = emphasis == 2
                         || tail.starts_with("stat block")
                         || tail.starts_with("statblock");
@@ -496,9 +515,8 @@ pub fn render(
                     // Skip partial matches inside longer quoted or bold labels.
                     let partial = (emphasis > 0
                         && !tail.starts_with('*')
-                        && line[m.end()..].starts_with(' '))
-                        || (line[..m.start()].ends_with(['“', '"'])
-                            && !tail.starts_with(['”', '"']));
+                        && line[m.end..].starts_with(' '))
+                        || (line[..m.start].ends_with(['“', '"']) && !tail.starts_with(['”', '"']));
                     if path.is_none()
                         && !partial
                         && !field_label
@@ -528,10 +546,10 @@ pub fn render(
                             .or_default()
                             .insert(navlink(i));
                     }
-                    text += &line[last..m.start()];
+                    text += &line[last..m.start];
                     let l = link(&path, label);
                     text += &if table { l.replace('|', "\\|") } else { l };
-                    last = m.end();
+                    last = m.end;
                 }
             }
             text += &line[last..];
@@ -709,7 +727,7 @@ pub fn render(
         }
         rendered[i] = content;
     }
-    for (i, n) in notes.iter().enumerate() {
+    for (i, n) in crate::progress::track("Writing Module notes", notes.iter().enumerate()) {
         if !sel[i] || shared.contains(&i) {
             continue;
         }

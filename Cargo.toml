@@ -37,6 +37,13 @@ insta = { version = "1.47.2", features = ["yaml"] }
 [features]
 default = ["rayon"]
 
+# PDF decoding and image encoding are expensive without optimization.
+[profile.dev]
+opt-level = 3
+
+[profile.test]
+opt-level = 0
+
 [lints.rust]
 mismatched_lifetime_syntaxes = "allow"
 unexpected_cfgs = { level = "warn", check-cfg = ["cfg(copyrighted)"] }
