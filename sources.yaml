@@ -38,3 +38,15 @@ statblocks:
     profile: stormlight-worldguide
     pages: 191-269
     out_dir: output/Stormlight/Adversaries
+  - pdf: copyrighted/Mistborn Legacy.pdf
+    profile: mistborn-legacy
+    pages: 192-242
+    out_dir: output/Mistborn/Adversaries
+  - pdf: copyrighted/Mistborn Handbook.pdf
+    profile: mistborn-handbook
+    pages: 387-389
+    out_dir: output/Mistborn/Adversaries
+  - pdf: copyrighted/Mistborn World Guide.pdf
+    profile: mistborn-worldguide
+    pages: 220-266
+    out_dir: output/Mistborn/Adversaries

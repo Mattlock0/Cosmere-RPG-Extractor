@@ -5,7 +5,7 @@ use insta::assert_debug_snapshot;
 use nom::Parser as _;
 use nom::branch::*;
 use nom::bytes::complete::{take_until, take_while};
-use nom::bytes::{tag_no_case as tag, take};
+use nom::bytes::tag_no_case as tag;
 use nom::character::complete::*;
 use nom::combinator::*;
 use nom::error::{Context, context};
@@ -69,7 +69,10 @@ fn leading_ws<'a, O>(parser: impl Parser<'a, O>) -> impl Parser<'a, O> {
 fn number_in_feet(s: &str) -> IResult<u64> {
     terminated(
         number,
-        leading_ws(alt((tag("feet"), terminated(tag("ft"), opt(char('.')))))),
+        leading_ws(alt((
+            tag("feet"),
+            terminated(tag("ft"), opt(preceded(space0, char('.')))),
+        ))),
     )
     .parse_complete(s)
 }
@@ -135,10 +138,19 @@ fn beast_with_pretext(s: &str) -> IResult<Beast> {
     let (s, focus) = leading_ws(named_value("Focus", number)).parse_complete(s)?;
     // Investiture: 0
     let (s, investiture) = leading_ws(named_value("investiture", number)).parse_complete(s)?;
-    let (s, deflect) = leading_ws(opt(named_value_with_paren(
+    let (s, deflect) = leading_ws(opt(named_value(
         "Deflect",
-        number,
-        take_until(")").trim(),
+        (number, not_line_ending).map(|(value, desc)| {
+            let desc = desc.trim();
+            let desc = desc
+                .strip_prefix('(')
+                .and_then(|desc| desc.strip_suffix(')'))
+                .unwrap_or(desc);
+            DescValue {
+                value,
+                desc: desc.to_owned(),
+            }
+        }),
     )))
     .parse_complete(s)?;
     let (s, movement) = leading_ws(named_value("Movement", movement)).parse_complete(s)?;
@@ -176,6 +188,10 @@ fn beast_with_pretext(s: &str) -> IResult<Beast> {
         "Surge Skills"
     };
     let (s, surge_skills) = skills(surge_label).parse_complete(s)?;
+    let (s, mut metallic_art_skills) = skills("Metallic Art Skills").parse_complete(s)?;
+    for skill in &mut metallic_art_skills {
+        skill.name.retain(|c| !c.is_whitespace());
+    }
     let (s, languages) = opt(leading_ws(named_value("Languages", languages))).parse_complete(s)?;
 
     let (s, features) = leading_ws(opt(preceded(
@@ -215,6 +231,7 @@ fn beast_with_pretext(s: &str) -> IResult<Beast> {
             cognitive_skills,
             spiritual_skills,
             surge_skills,
+            metallic_art_skills,
             languages,
             features: features.unwrap_or_default(),
             actions: actions.unwrap_or_default(),
@@ -260,7 +277,12 @@ fn movement(s: &str) -> IResult<Movement> {
             (leading_ws(into(alpha1)), leading_ws(number_in_feet))
                 .map(|(desc, value)| DescValue { value, desc }),
         )),
-        opt(parenthesized(into(take_until(")").trim()))),
+        opt(alt((
+            parenthesized(into(take_until(")").trim())),
+            verify(not_line_ending.trim().conv::<String>(), |desc: &String| {
+                !desc.is_empty()
+            }),
+        ))),
     )
         .map(|(value, extra, desc)| Movement { value, extra, desc })
         .parse_complete(s)
@@ -379,7 +401,13 @@ fn role(i: &str) -> IResult<Role> {
 
 fn skill(s: &str) -> IResult<Skill> {
     (
-        many(1.., recognize(leading_ws(alpha1))),
+        many(
+            1..,
+            recognize(leading_ws((
+                alpha1,
+                opt(terminated(char('-'), multispace1)),
+            ))),
+        ),
         leading_ws(
             preceded(
                 tag("+"),
@@ -391,9 +419,13 @@ fn skill(s: &str) -> IResult<Skill> {
             .conv(),
         ),
     )
-        .map(|(mut name, value): (String, _)| {
+        .map(|(mut name, value): (String, String)| {
             name.truncate(name.trim_end().len());
-            Skill { name, value }
+            name = crate::structure::unwrap_pdf_lines(&name);
+            Skill {
+                name,
+                value: crate::structure::unwrap_pdf_lines(&value),
+            }
         })
         .parse_complete(s)
 }
@@ -410,7 +442,8 @@ fn feature(s: &str) -> IResult<Feature> {
                 i + 1
             }
         });
-    let (s, name) = into(take(end_of_name).trim()).parse_complete(s)?;
+    let (name, s) = s.split_at(end_of_name);
+    let name = name.trim().to_owned();
     let (s, desc) = into(preceded(many0(tag(".").or(space1)), take_until("\n\n").or(rest)).trim())
         .parse_complete(s)?;
     Ok((s, Feature { name, desc }))
@@ -480,6 +513,22 @@ fn skip_page_footer(s: &str) -> &str {
         .map_or(s, |(_, rest)| rest.trim_start())
 }
 
+fn action_paragraph(s: &str) -> (&str, &str) {
+    let mut end = s.find("\n\n").unwrap_or(s.len());
+    for (index, _) in s[..end].match_indices('\n') {
+        let next = s[index + 1..].trim_start();
+        if s[..index].trim_end().ends_with('.')
+            && next.starts_with(['▶', '▷', '↩', '↻', '⮌', '∞', '★'])
+            && action_activation(next)
+                .is_ok_and(|(rest, _)| rest.trim_start().starts_with(char::is_uppercase))
+        {
+            end = index;
+            break;
+        }
+    }
+    (&s[end..], &s[..end])
+}
+
 fn action(s: &str) -> IResult<Action> {
     let s = skip_page_footer(s);
     // A heading such as "special actions" starts with a valid activation.
@@ -488,14 +537,26 @@ fn action(s: &str) -> IResult<Action> {
     // errors, find a better heuristic.
     let (s, activation) = action_activation(s)?;
     let (s, _) = space0(s)?;
-    let end_of_name = s
-        .find('.')
-        .unwrap_or(usize::MAX)
-        .min(s.find("\n\n").unwrap_or(usize::MAX))
-        .min(s.len());
-    let (s, name) = into(take(end_of_name).trim()).parse_complete(s)?;
+    let heading = s.split("\n\n").next().unwrap_or(s);
+    let mut end_of_name = heading.find(['.', '!', '?']).unwrap_or(heading.len());
+    if heading
+        .as_bytes()
+        .get(end_of_name)
+        .is_some_and(|c| matches!(c, b'!' | b'?'))
+    {
+        end_of_name += 1;
+        let remainder = &heading[end_of_name..];
+        if remainder.trim_start().starts_with('(') {
+            if let Some(close) = remainder.find(')') {
+                end_of_name += close + 1;
+            }
+        }
+    }
+    let (name, s) = s.split_at(end_of_name);
+    let name =
+        crate::structure::unwrap_pdf_lines(name.trim()).replace("Inves titure", "Investiture");
     let (description, _) = many0(tag(".").or(space1)).parse_complete(s)?;
-    let (mut tail, mut paragraph) = take_until("\n\n").or(rest).parse_complete(description)?;
+    let (mut tail, mut paragraph) = action_paragraph(description);
 
     // Column breaks, lists of choices and indented follow-ups can all
     // introduce blank lines within the same action.
@@ -508,6 +569,10 @@ fn action(s: &str) -> IResult<Action> {
         if next.is_empty()
             || action_activation(next).is_ok()
             || action_heading(next).is_ok()
+            || next
+                .split("\n\n")
+                .next()
+                .is_some_and(|p| !p.contains('\n') && p.trim_end().ends_with(" Tactics"))
             || next.starts_with("Appendix ")
             || next.starts_with("Chapter ")
             || page_footer(next.split("\n\n").next().unwrap_or_default())
@@ -524,7 +589,7 @@ fn action(s: &str) -> IResult<Action> {
         {
             break;
         }
-        (tail, paragraph) = take_until("\n\n").or(rest).parse_complete(next)?;
+        (tail, paragraph) = action_paragraph(next);
     }
     let description = &description[..description.len() - tail.len()];
     Ok((
@@ -550,16 +615,19 @@ fn opportunities_and_complications(s: &str) -> IResult<(Option<String>, Option<S
         .or(take_until("\nOpportunity ."))
         .or(take_until("\nOpportunity"))
         .parse_complete(s)?;
-    let (s, opportunity) = leading_ws(preceded(
+    let (s, opportunity): (_, String) = leading_ws(preceded(
         (tag("Opportunity"), space0, opt(char('.'))),
         leading_ws(into(take_until("\nComplication").trim())),
     ))
     .parse_complete(s)?;
-    let (s, complication) = leading_ws(preceded(
+    let (s, complication): (_, String) = leading_ws(preceded(
         (tag("Complication"), space0, opt(char('.'))),
         leading_ws(into(take_until("\n\n").or(rest).trim())),
     ))
     .parse_complete(s)?;
+    // The labelled outcome identifies the plot die glyph when a vector is missed.
+    let opportunity = opportunity.replace("spend  ", "spend #OPPORTUNITY# ");
+    let complication = complication.replace("spend  ", "spend #COMPLICATION# ");
     Ok((s, (Some(opportunity), Some(complication))))
 }
 
@@ -891,6 +959,7 @@ ASdhluadlbasd
                 },
             ],
             surge_skills: [],
+            metallic_art_skills: [],
             languages: Some(
                 [
                     "every",
@@ -919,4 +988,61 @@ ASdhluadlbasd
         },
     ]
     "#)
+}
+
+#[test]
+fn conditional_stats_and_metallic_art_skills_preserve_actions() {
+    let text = "Runner
+Tier 2 Rival – Medium Humanoid
+Physical Cognitive Spiritual
+str def spd int def wil awa def pre
+2 15 3 1 13 2 2 13 1
+
+Health: 30 (24–36) Focus: 3 Investiture: 5
+Deflect: 0, unless protected
+Movement: 25 ft. while alert
+Senses: 10 ft . (sight)
+Metallic Art Skills: Allomancy +5 (2 ranks; Iron), Feru-
+chemy +4 (2 ranks; Steel)
+
+features
+
+Ready. Gain an advantage.
+
+actions
+
+▶ Burn Metal. Gain a benefit.
+▶ Swift Step! (Costs 1–2 Investiture) Move 5 feet.
+
+opportunities and complications
+
+Opportunity. An enemy can spend  to gain focus.
+Complication. The GM can spend  from an enemy’s test to end the effect.";
+    let entries = parse_page(text);
+    assert_eq!(entries.len(), 1);
+    let runner = &entries[0];
+    assert_eq!(runner.deflect.as_ref().unwrap().desc, ", unless protected");
+    assert_eq!(runner.movement.desc.as_deref(), Some("while alert"));
+    assert_eq!(runner.metallic_art_skills.len(), 2);
+    assert_eq!(runner.metallic_art_skills[1].name, "Feruchemy");
+    assert_eq!(runner.features.len(), 1);
+    assert_eq!(runner.actions.len(), 2);
+    assert_eq!(
+        runner.actions[1].name,
+        "Swift Step! (Costs 1–2 Investiture)"
+    );
+    assert!(
+        runner
+            .opportunity
+            .as_ref()
+            .unwrap()
+            .contains("#OPPORTUNITY#")
+    );
+    assert!(
+        runner
+            .complication
+            .as_ref()
+            .unwrap()
+            .contains("#COMPLICATION#")
+    );
 }

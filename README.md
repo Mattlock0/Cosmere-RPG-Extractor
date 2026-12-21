@@ -54,6 +54,8 @@ Cargo downloads dependencies on the first build. Extraction itself runs offline.
 
 The default statblock format is `obsidian-inline`. Other formats are `obsidian-frontmatter`, `yaml` and `raw`. Use `--pages stonewalkers` (136–170), `--pages stormlight-worldguide` (191–269) or a physical PDF range such as `--pages 136-138,140`. The source configuration also defines the `advanced-adversaries` and `stormlight-handbook` presets. Standalone commands use the configured entry for an exact PDF filename; use `--pages`, `--profile`, or `--out-dir` for explicit overrides. An unconfigured source needs an explicit `--out-dir`, and any applicable profile or page range. For rendered statistics import the [Cosmere RPG Adversary layout](resources/Cosmere-RPG-Adversary.json) into Fantasy Statblocks. Adventure notes use native Obsidian features.
 
+Mistborn statblocks are configured independently of adventure and Handbook extraction. Run `statblocks --pdf` for `Mistborn Legacy.pdf`, `Mistborn Handbook.pdf` (animal companions), and `Mistborn World Guide.pdf`, in that order. Their shared destination is `output/Mistborn/Adversaries`, with the World Guide taking precedence for matching filenames. Import the updated adversary layout to display Metallic Art Skills, including rank and metal qualifiers.
+
 ## Output
 
 Run from the directory containing `sources.yaml` and the configured PDF inputs. Italic book titles link to available books or module notes. Bold adversaries and bold italic items use matching statblocks, with Handbook page references for configured equipment without a note. Stonewalkers uses book-specific table columns and Mermaid diagrams for the chapter overview and the battle. Event cards become checklists.

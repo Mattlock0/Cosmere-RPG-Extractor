@@ -161,6 +161,8 @@ pub struct Beast {
     pub cognitive_skills: Vec<Skill>,
     pub spiritual_skills: Vec<Skill>,
     pub surge_skills: Vec<Skill>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub metallic_art_skills: Vec<Skill>,
     pub languages: Option<Vec<String>>,
     pub features: Vec<Feature>,
     pub actions: Vec<Action>,
